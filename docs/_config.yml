@@ -1,0 +1,3 @@
+title: simnet
+description: A simulated Bittensor chain for testing subnet code written against SDK v11
+theme: jekyll-theme-minimal

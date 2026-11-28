@@ -1,0 +1,47 @@
+---
+title: simnet
+---
+
+# simnet
+
+A simulated Bittensor chain for testing subnet code written against SDK v11: in-process, in seconds,
+with no node, no Docker and no test TAO.
+
+```python
+import bittensor as bt, simnet
+
+chain = simnet.Chain()
+client = bt.Subtensor(network=simnet.NETWORK, substrate=chain)   # unmodified bittensor 11 code from here on
+subnet = simnet.build_subnet(chain, client, validators=2, miners=3)
+```
+
+Bittensor 11 removed `MockSubtensor` and tells developers to test against a local node. simnet plugs into
+the SDK's own `substrate=` seam and plays the chain behind it: subnet registration, MEV-shielded neuron
+registration, staking, axons, weights, and the Yuma and Null epochs, with the chain's own error names.
+
+## What you can do with it
+
+- **Unit-test validator and miner code** with the pytest fixtures `simnet_chain` and `simnet_client`.
+- **Attack your incentive mechanism** before going live: `simnet run scenarios/` pits honest validators
+  against weight copiers, colluding validators, a stake majority, lazy validators and sybil miners, with
+  your own weight-setting code as a policy. See the [robustness report](robustness-report.md).
+- **Trust the numbers**: simnet's epoch is replayed against real mainnet epochs. Consensus and incentive
+  match within 0.002 on 29 of 29 subnets; see the [replay](replay.md).
+
+## Start
+
+```bash
+git clone https://github.com/sontrh/simnet && cd simnet
+pip install -e ".[test]"
+pytest -q
+python examples/lifecycle.py
+simnet run scenarios/ --report report.md
+```
+
+## More
+
+- [Design](design.md): problem, architecture, Bittensor integration, roadmap, risks
+- [Robustness report](robustness-report.md) and [mainnet replay](replay.md)
+- [Source on GitHub](https://github.com/sontrh/simnet) (Apache-2.0)
+
+Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.
