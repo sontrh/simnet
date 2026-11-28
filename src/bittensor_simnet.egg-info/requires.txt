@@ -1,0 +1,4 @@
+bittensor<12,>=11.3
+
+[test]
+pytest>=8
