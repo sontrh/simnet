@@ -7,6 +7,8 @@ title: simnet
 A simulated Bittensor chain for testing subnet code written against SDK v11: in-process, in seconds,
 with no node, no Docker and no test TAO.
 
+[Demo video (2:39)](https://youtu.be/qxz8gnk4KXs) · [Code on GitHub](https://github.com/sontrh/simnet)
+
 ```python
 import bittensor as bt, simnet
 

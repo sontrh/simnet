@@ -12,6 +12,7 @@ the SDK's own `substrate=` seam, plays the chain behind it, runs Yuma and Null e
 weight copiers, colluding validators and flaky miners at its incentive mechanism before going live.
 
 Built for the 2026 Bittensor Global Hackathon (Developer Tools & Infrastructure).
+**Demo video (2:39): https://youtu.be/qxz8gnk4KXs** · Docs: https://sontrh.github.io/simnet/
 
 ## Status
 
