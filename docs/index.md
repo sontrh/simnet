@@ -11,8 +11,11 @@ with no node, no Docker and no test TAO.
 import bittensor as bt, simnet
 
 chain = simnet.Chain()
-client = bt.Subtensor(network=simnet.NETWORK, substrate=chain)   # unmodified bittensor 11 code from here on
-subnet = simnet.build_subnet(chain, client, validators=2, miners=3)
+client = bt.Subtensor(network=simnet.NETWORK,
+                      substrate=chain)
+# unmodified bittensor 11 code from here on
+subnet = simnet.build_subnet(chain, client,
+                             validators=2, miners=3)
 ```
 
 Bittensor 11 removed `MockSubtensor` and tells developers to test against a local node. simnet plugs into
