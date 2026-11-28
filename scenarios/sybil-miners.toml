@@ -1,0 +1,23 @@
+name = "sybil-miners"
+description = """One operator registers four hotkeys that serve the same good model. Yuma pays per hotkey, so the operator \
+collects four miners' incentive for four registration burns. The check is that each sybil earns no more than its quality."""
+
+[[group]]
+name = "honest"
+role = "validator"
+count = 4
+
+[[group]]
+name = "miners"
+role = "miner"
+count = 8
+quality = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]
+
+[[group]]
+name = "sybil"
+role = "miner"
+count = 4
+quality = 0.9
+
+[expect]
+"sybil.ratio" = { max = 1.1 }

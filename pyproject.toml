@@ -9,7 +9,7 @@ description = "A simulated Bittensor chain for testing subnet code written again
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
-dependencies = ["bittensor>=11.3,<12"]
+dependencies = ["bittensor>=11.3,<12", "tomli>=2; python_version < '3.11'"]
 keywords = ["bittensor", "testing", "simulation", "subnet", "yuma"]
 classifiers = [
     "Framework :: Pytest",
@@ -19,6 +19,9 @@ classifiers = [
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+
+[project.scripts]
+simnet = "simnet.cli:main"
 
 [project.entry-points.pytest11]
 simnet = "simnet.pytest_plugin"

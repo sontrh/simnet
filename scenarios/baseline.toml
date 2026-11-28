@@ -1,0 +1,17 @@
+name = "baseline"
+description = "Four honest validators with equal stake and eight miners of graded quality. Incentive should follow quality."
+
+[[group]]
+name = "honest"
+role = "validator"
+count = 4
+
+[[group]]
+name = "miners"
+role = "miner"
+count = 8
+quality = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]
+
+[expect]
+spearman = { min = 0.95 }
+"honest.ratio" = { min = 0.95 }

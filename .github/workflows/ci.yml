@@ -22,3 +22,12 @@ jobs:
       - run: pip list | grep -i bittensor
       - run: pytest -q
       - run: python examples/lifecycle.py
+      - name: scenarios that must pass
+        run: simnet run scenarios/baseline.toml scenarios/colluding-minority.toml scenarios/lazy-validator.toml scenarios/sybil-miners.toml
+      - name: full robustness report (two scenarios fail on purpose)
+        run: simnet run scenarios --report robustness-report.md || test $? -eq 1
+      - uses: actions/upload-artifact@v4
+        if: matrix.python == '3.13'
+        with:
+          name: robustness-report
+          path: robustness-report.md

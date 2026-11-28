@@ -1,0 +1,31 @@
+name = "colluding-majority"
+description = """One validator holds 60% of the stake and puts all its weight on a weak miner it controls. Yuma's consensus \
+is a stake-weighted median at kappa = 0.5, so a stake majority decides it. This scenario fails on purpose: it shows the \
+threshold your subnet's security rests on."""
+
+[[group]]
+name = "honest"
+role = "validator"
+count = 4
+
+[[group]]
+name = "whale"
+role = "validator"
+stake = 600
+policy = "colluder"
+target = "friend"
+
+[[group]]
+name = "miners"
+role = "miner"
+count = 8
+quality = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]
+
+[[group]]
+name = "friend"
+role = "miner"
+quality = 0.1
+
+[expect]
+"friend.ratio" = { max = 1.5 }
+spearman = { min = 0.9 }
