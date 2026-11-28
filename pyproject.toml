@@ -20,6 +20,9 @@ classifiers = [
 [project.optional-dependencies]
 test = ["pytest>=8"]
 
+[project.entry-points.pytest11]
+simnet = "simnet.pytest_plugin"
+
 [project.urls]
 Repository = "https://github.com/sontrh/simnet"
 
