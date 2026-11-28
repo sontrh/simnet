@@ -5,8 +5,8 @@ with no node, no Docker and no test TAO.
 
 Track: **Bittensor Developer Tools & Infrastructure**. Status, 2026-11-28: the integration seam is proven
 (see [Bittensor integration](#bittensor-integration)) and the core simulator runs a whole subnet lifecycle
-through the unmodified SDK, with adversarial scenarios, a CLI and a [robustness report](robustness-report.md)
-(see the [README](../README.md#status)). The replay and the differential run are the plan below.
+through the unmodified SDK, with adversarial scenarios, a CLI and a [robustness report](robustness-report.md),
+and its epoch matches 29 real mainnet epochs ([replay](replay.md)). The differential run is the plan below.
 
 ## Contents
 

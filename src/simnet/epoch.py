@@ -3,10 +3,12 @@
 A port of the Yuma epoch in subtensor's pallets/subtensor (run_epoch.rs), in plain Python over at most
 a few hundred UIDs. Steps, in the chain's order:
 
-1. Active stake: stake of neurons that set weights within `activity_cutoff`, normalised.
-2. Validator permits: the `max_validators` highest-stake neurons.
-3. Weights: rows of permitted validators, self-weights removed, weights set before the miner
-   registered removed, rows normalised.
+1. Stake weight below the network's stake threshold counts as zero (not the owner's).
+2. Validator permits: the epoch uses the permits held going in; the `max_validators` highest-stake
+   neurons get the permits for the next epoch. The owner's hotkey always holds one.
+3. Active stake: stake of permit holders that set weights within `activity_cutoff`, normalised.
+   Weights: rows of permitted validators, self-weights removed (except the owner hotkey's), weights
+   set before the miner registered removed, rows normalised.
 4. Consensus per miner: the stake-weighted median (kappa) of the validators' weights.
 5. Clipped weights: each weight capped at its miner's consensus. Validator trust is the clipped row sum.
 6. Rank = stake-weighted clipped weights per miner; incentive is rank normalised.
@@ -17,7 +19,11 @@ a few hundred UIDs. Steps, in the chain's order:
    as alpha stake.
 
 Null consensus (epoch_consensus = 1) has a single permit holder, the highest-stake UID, whose weights
-become incentive directly and who receives all validator dividends.
+become incentive directly (every UID equally if it set none); dividends go to every staked UID by
+stake, and there is no consensus.
+
+Checked against subtensor's run_epoch.rs and against real mainnet epochs (`simnet replay`,
+docs/replay.md).
 
 Not modelled yet: liquid alpha, Yuma 3 bond changes, commit-reveal delays, child keys, root.
 """
@@ -60,45 +66,57 @@ def run(state: State, subnet: Subnet) -> dict:
     if n == 0:
         return {}
     block, h = state.block, subnet.hyper
-    stake = [float(state.hotkey_stake(x.hotkey, subnet.netuid)) for x in neurons]
+    owner = subnet.uid_of(subnet.owner_hotkey)
+    null = int(h["epoch_consensus"]) == 1
+    total_stake = [float(state.hotkey_stake(x.hotkey, subnet.netuid)) for x in neurons]
+    # Stake weight below the network's threshold counts as zero, except the owner's.
+    stake = [s if s >= state.stake_threshold or i == owner else 0.0 for i, s in enumerate(total_stake)]
 
     active = [block - x.last_update <= int(h["activity_cutoff"]) for x in neurons]
-    active_stake = normalise([s if a else 0.0 for s, a in zip(stake, active)])
 
-    order = sorted(range(n), key=lambda i: (-stake[i], i))
-    if int(h["epoch_consensus"]) == 1:
-        permitted = {order[0]} if stake[order[0]] > 0 else set()
+    # As on chain: the epoch is weighed by the permits held going in; new permits apply from the next.
+    # The owner's hotkey always holds one under Yuma. Null has one permit: the highest stake, first UID on ties.
+    if null:
+        winner = max(range(n), key=lambda i: (total_stake[i], -i)) if any(total_stake) else None
+        permitted = new_permits = {winner} if winner is not None else set()
     else:
-        permitted = {i for i in order[: int(h["max_validators"])] if stake[i] > 0}
-    for i, x in enumerate(neurons):
-        x.validator_permit = i in permitted
+        order = sorted(range(n), key=lambda i: (-stake[i], i))
+        new_permits = {i for i in order[: int(h["max_validators"])] if stake[i] > 0}
+        permitted = {i for i, x in enumerate(neurons) if x.validator_permit}
+        if owner is not None:
+            new_permits.add(owner)
+            permitted.add(owner)
+    active_stake = normalise([s if a and i in permitted else 0.0 for i, (s, a) in enumerate(zip(stake, active))])
 
     weights = [[0.0] * n for _ in range(n)]
     for i, row in subnet.weights.items():
         if i not in permitted or i >= n:
             continue
         for j, w in row.items():
-            if j < n and j != i and neurons[i].last_update > neurons[j].registered_at:
+            # self-weights removed, except the owner's hotkey (the "burn" pattern); weights set before
+            # the target registered removed
+            if j < n and (j != i or i == owner) and neurons[i].last_update > neurons[j].registered_at:
                 weights[i][j] = float(w)
-        weights[i] = normalise(weights[i])
+        if not null:
+            weights[i] = normalise(weights[i])
 
-    permit_stake = normalise([active_stake[i] if i in permitted else 0.0 for i in range(n)])
-
-    if int(h["epoch_consensus"]) == 1:
-        holder = next(iter(permitted), None)
-        incentive = weights[holder][:] if holder is not None else [0.0] * n
-        consensus = incentive[:]
-        clipped = weights
-        dividends = [1.0 if i == holder else 0.0 for i in range(n)]
+    if null:
+        # The winner's weights are the incentive (all UIDs equally if it set none); every staker gets
+        # dividends by stake; there is no consensus and no bonds.
+        row = weights[winner] if winner is not None else [0.0] * n
+        incentive = normalise(row if any(row) else [1.0] * n)
+        dividends = normalise([max(0.0, s) for s in total_stake])
+        consensus = [0.0] * n
+        clipped = [[0.0] * n for _ in range(n)]
         bonds = [[0.0] * n for _ in range(n)]
     else:
         kappa = int(h["kappa"]) / U16_MAX
-        consensus = [weighted_median([weights[i][j] for i in range(n)], permit_stake, kappa) for j in range(n)]
+        consensus = [weighted_median([weights[i][j] for i in range(n)], active_stake, kappa) for j in range(n)]
         clipped = [[min(weights[i][j], consensus[j]) for j in range(n)] for i in range(n)]
-        rank = [sum(permit_stake[i] * clipped[i][j] for i in range(n)) for j in range(n)]
+        rank = [sum(active_stake[i] * clipped[i][j] for i in range(n)) for j in range(n)]
         incentive = normalise(rank)
 
-        delta = [[clipped[i][j] * permit_stake[i] for j in range(n)] for i in range(n)]
+        delta = [[clipped[i][j] * active_stake[i] for j in range(n)] for i in range(n)]
         delta = col_normalise(delta)
         previous = [[subnet.bonds.get(i, {}).get(j, 0) / U16_MAX for j in range(n)] for i in range(n)]
         alpha = 1 - int(h["bonds_moving_avg"]) / 1_000_000
@@ -114,6 +132,7 @@ def run(state: State, subnet: Subnet) -> dict:
     paid = [int(miner_part * incentive[i]) + int(validator_part * dividends[i]) for i in range(n)]
 
     for i, x in enumerate(neurons):
+        x.validator_permit = i in new_permits
         x.consensus, x.incentive, x.dividends = to_u16(consensus[i]), to_u16(incentive[i]), to_u16(dividends[i])
         x.validator_trust = to_u16(trust[i]) if i in permitted else 0
         x.rank = x.incentive
@@ -126,7 +145,7 @@ def run(state: State, subnet: Subnet) -> dict:
     subnet.bonds = {i: {j: to_u16(b) for j, b in enumerate(row) if b > 0} for i, row in enumerate(bonds) if any(row)}
 
     return {
-        "block": block, "stake": stake, "active": active, "permits": sorted(permitted), "consensus": consensus,
+        "block": block, "stake": stake, "active": active, "permits": sorted(new_permits), "consensus": consensus,
         "incentive": incentive, "dividends": dividends, "trust": trust, "emission": paid, "owner": owner_part,
     }
 

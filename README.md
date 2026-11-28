@@ -22,12 +22,32 @@ Working core, in progress. With bittensor 11.3:
   serve axons, set weights, run epochs. Miner incentive comes out 0.5 / 0.3 / 0.2, as weighted.
 - Refusals carry the chain's own error names (`SettingWeightsTooFast`, `NeuronNoValidatorPermit`, ...).
 - The rendered metagraph, hyperparameters and neurons match the keys and types of mainnet's.
-- Yuma (consensus, clipping, bonds, dividends) and Null epochs; tests on hand-worked cases.
+- Yuma (consensus, clipping, bonds, dividends) and Null epochs, checked against real mainnet epochs
+  (below).
 - Adversarial scenarios and a robustness report (below).
-- 41 tests, about 15 seconds, no network.
+- 73 tests, about 16 seconds, no network.
 
-Next: an epoch replay against mainnet, a differential run against the official localnet image, and
-commit-reveal. Plan and architecture: [`docs/design.md`](docs/design.md).
+Next: Yuma 3 bonds and liquid alpha, a differential run against the official localnet image, and
+commit-reveal.
+
+## Replay against mainnet
+
+`tools/capture_epochs.py` records a subnet's state one block before a real epoch and what the chain
+computed in it; `simnet replay` runs simnet's epoch on the same state. On 29 mainnet subnets
+([table](docs/replay.md)):
+
+- consensus and incentive match within 0.002 on **29 of 29**;
+- dividends match within 0.005 on **13 of 13** where simnet models them (Yuma 2 without liquid alpha, and
+  Null); Yuma 3 bonds are not modelled yet.
+
+The replay found three rules simnet had wrong, now fixed and tested: the subnet owner's hotkey may weight
+itself (the "burn" pattern) and always holds a validator permit, an epoch is weighed by the permits held
+going in, and under Null consensus every staker earns dividends by stake.
+
+```bash
+python tools/capture_epochs.py --count 10    # needs network; public nodes keep ~256 blocks of state
+simnet replay tests/fixtures/epochs --report replay.md
+``` Plan and architecture: [`docs/design.md`](docs/design.md).
 
 ```bash
 pip install -e ".[test]"

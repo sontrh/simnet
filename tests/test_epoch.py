@@ -14,7 +14,8 @@ def make(stakes: list[float], weights: dict[int, dict[int, float]], *, null: boo
     subnet.hyper["epoch_consensus"] = 1 if null else 0
     for uid, stake in enumerate(stakes):
         hot, cold = f"hot{uid}", f"cold{uid}"
-        subnet.neurons.append(Neuron(uid, hot, cold, registered_at=1, last_update=999))
+        # permits as a previous epoch would have left them: on every staked neuron
+        subnet.neurons.append(Neuron(uid, hot, cold, registered_at=1, last_update=999, validator_permit=bool(stake)))
         state.hotkey_owner[hot] = cold
         if stake:
             state.stake[(hot, cold, 1)] = int(stake * RAO)
@@ -81,7 +82,32 @@ def test_null_consensus_has_one_permit_holder():
     out = epoch.run(state, subnet)
     assert out["permits"] == [0]
     assert out["incentive"][3] == pytest.approx(0.75, abs=1e-4)
-    assert out["dividends"] == [1.0, 0.0, 0.0, 0.0]
+    assert out["dividends"] == pytest.approx([0.625, 0.375, 0.0, 0.0])  # every staker, by stake
+    assert out["consensus"] == [0.0] * 4
+
+
+def test_null_without_weights_pays_every_uid_equally():
+    state, subnet = make([100, 0, 0, 0], {}, null=True)
+    out = epoch.run(state, subnet)
+    assert out["incentive"] == pytest.approx([0.25] * 4)
+
+
+def test_the_owner_may_weight_itself_and_always_holds_a_permit():
+    state, subnet = make([10, 100, 0], {0: {0: 1.0}, 1: {0: 1.0}})
+    subnet.owner_hotkey = "hot0"
+    subnet.neurons[0].validator_permit = False
+    out = epoch.run(state, subnet)
+    assert out["incentive"][0] == pytest.approx(1.0)  # the burn pattern: all weight on the owner's UID
+    assert 0 in out["permits"]
+
+
+def test_stake_below_the_threshold_has_no_say():
+    state, subnet = make([100, 2000, 0, 0], {0: {2: 1.0}, 1: {3: 1.0}})
+    state.stake_threshold = 1000 * RAO
+    subnet.owner_hotkey = "nobody"
+    out = epoch.run(state, subnet)
+    assert out["incentive"][3] == pytest.approx(1.0)
+    assert out["permits"] == [1]
 
 
 def test_bonds_build_up_across_epochs():

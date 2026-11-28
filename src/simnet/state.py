@@ -139,6 +139,7 @@ class State:
     total_issuance: int = 0
     network_lock_cost: int = 1000 * RAO
     start_call_delay: int = 10
+    stake_threshold: int = 0  # StakeThreshold: stake weight below it counts as zero in epochs (mainnet: 1000 alpha)
 
     def snapshot(self) -> "State":
         return copy.deepcopy(self)
