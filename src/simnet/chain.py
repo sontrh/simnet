@@ -20,7 +20,7 @@ from typing import Any, AsyncIterator, Optional
 
 from bittensor.balance import Balance
 from bittensor.result import ExtrinsicResult
-from bittensor_wallet import Keypair
+from bittensor.sp_core import Keypair
 
 from . import calls, epoch, reads
 from .errors import DispatchFailed, NotSimulated

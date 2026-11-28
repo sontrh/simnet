@@ -16,3 +16,6 @@ src/simnet/errors.py
 src/simnet/pytest_plugin.py
 src/simnet/reads.py
 src/simnet/state.py
+tests/test_chain.py
+tests/test_epoch.py
+tests/test_shapes.py

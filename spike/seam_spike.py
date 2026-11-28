@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import bittensor as bt
 from bittensor.balance import Balance
 from bittensor.result import ExtrinsicResult
-from bittensor_wallet import Keypair
+from bittensor.sp_core import Keypair
 
 CALLS: list[str] = []
 
