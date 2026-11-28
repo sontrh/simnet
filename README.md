@@ -25,7 +25,7 @@ Working core, in progress. With bittensor 11.3:
 - Yuma (consensus, clipping, bonds, dividends) and Null epochs, checked against real mainnet epochs
   (below).
 - Adversarial scenarios and a robustness report (below).
-- 73 tests, about 16 seconds, no network.
+- 73 tests, about 3 seconds, no network.
 
 Next: Yuma 3 bonds and liquid alpha, a differential run against the official localnet image, and
 commit-reveal.

@@ -13,6 +13,7 @@ listed under "simnet API". Anything the SDK asks for that simnet does not model 
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import random
 from dataclasses import dataclass
@@ -46,6 +47,12 @@ def _shield_public_key(seed: int = 7) -> bytes:
 BLOCK_TIME = 12.0
 
 
+@functools.lru_cache(maxsize=None)
+def _keypair(uri: str) -> Keypair:
+    """Derive a dev key once: derivation from a URI is slow by design (about 2 ms each)."""
+    return Keypair.create_from_uri(uri)
+
+
 @dataclass
 class Account:
     """A dev wallet (coldkey //Name, hotkey //Name//hot) in the shape the SDK's `wallet=` accepts."""
@@ -54,7 +61,7 @@ class Account:
 
     @property
     def coldkey(self) -> Keypair:
-        return Keypair.create_from_uri(f"//{self.name}")
+        return _keypair(f"//{self.name}")
 
     @property
     def coldkeypub(self) -> Keypair:
@@ -62,7 +69,7 @@ class Account:
 
     @property
     def hotkey(self) -> Keypair:
-        return Keypair.create_from_uri(f"//{self.name}//hot")
+        return _keypair(f"//{self.name}//hot")
 
     @property
     def ss58(self) -> str:
