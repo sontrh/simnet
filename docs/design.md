@@ -4,8 +4,9 @@ A simulated Bittensor chain for testing subnet code written against SDK v11, in-
 with no node, no Docker and no test TAO.
 
 Track: **Bittensor Developer Tools & Infrastructure**. Status, 2026-11-28: the integration seam is proven
-by a spike (see [Bittensor integration](#bittensor-integration)); everything below that is not marked
-done is the plan.
+(see [Bittensor integration](#bittensor-integration)) and the core simulator runs a whole subnet lifecycle
+through the unmodified SDK, with 27 tests in CI (see the [README](../README.md#status)). Scenarios, the
+report, the replay and the differential run are the plan below.
 
 ## Contents
 
