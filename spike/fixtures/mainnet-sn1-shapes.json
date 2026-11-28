@@ -1,0 +1,365 @@
+{
+ "get_metagraph": {
+  "netuid": 1,
+  "name": [
+   65,
+   112,
+   101,
+   120
+  ],
+  "symbol": [
+   206,
+   177
+  ],
+  "identity": {
+   "subnet_name": "Apex",
+   "github_repo": "https://github.com/macrocosm-os/apex",
+   "subnet_contact": "hello@macrocosmos.ai",
+   "subnet_url": "https://apex.macrocosmos.ai",
+   "discord": "https://discord.gg/bvBDat3Gy",
+   "description": "The general intelligence platform",
+   "logo_url": "https://www.macrocosmos.ai/images/mc_logo_black.png",
+   "additional": ""
+  },
+  "network_registered_at": 1497824,
+  "owner_hotkey": "5HCFWvRqzSHWRPecN7q8J6c7aKQnrCZTMHstPv39xL1wgDHh",
+  "owner_coldkey": "5HCFWvRqzSHWRPecN7q8J6c7aKQnrCZTMHstPv39xL1wgDHh",
+  "block": 9602972,
+  "tempo": 99,
+  "last_step": 9602922,
+  "blocks_since_last_step": 50,
+  "subnet_emission": 0,
+  "alpha_in": 3873833714146581,
+  "alpha_out": 2572640528233202,
+  "tao_in": 20898950122184,
+  "alpha_out_emission": 1000000000,
+  "alpha_in_emission": 52534366,
+  "tao_in_emission": 283417,
+  "pending_alpha_emission": 38239490165,
+  "pending_root_emission": 0,
+  "subnet_volume": 862622717693361,
+  "moving_price": {
+   "bits": 23240674
+  },
+  "rho": 10,
+  "kappa": 32767,
+  "min_allowed_weights": 1,
+  "max_weights_limit": 65535,
+  "weights_version": 21706,
+  "weights_rate_limit": 100,
+  "activity_cutoff": 4950,
+  "max_validators": 128,
+  "num_uids": 256,
+  "max_uids": 256,
+  "burn": 500000,
+  "difficulty": 10000000,
+  "registration_allowed": true,
+  "pow_registration_allowed": false,
+  "immunity_period": 7200,
+  "min_difficulty": 10000000,
+  "max_difficulty": 1000000000000000000,
+  "min_burn": 500000,
+  "max_burn": 100000000000,
+  "adjustment_alpha": 17893341751498265066,
+  "adjustment_interval": 112,
+  "target_regs_per_interval": 2,
+  "max_regs_per_block": 1,
+  "serving_rate_limit": 10,
+  "commit_reveal_weights_enabled": true,
+  "commit_reveal_period": 1,
+  "liquid_alpha_enabled": false,
+  "alpha_high": 58982,
+  "alpha_low": 45875,
+  "bonds_moving_avg": 900000,
+  "hotkeys": [
+   "5CXzzHm1PJaiqLLEucFiwCJwJ4Dp5z7pVQvHNPRwyYGxmBk1",
+   "5GWhsMskfnPseFhTgUHW2sMhLVsKf8yfTtYQBRs2JYf4Qyt3",
+   "5E1tBPjKRScdN3U3KKFxMPDo4ZoKsrkVPv79SzMEr7zeuEtF"
+  ],
+  "coldkeys": [
+   "5EAF9Tf35mfpw1UoqPJ8Dbf4Fhx1PZBosqJf28cmhThq5kJm",
+   "5DPkFaFceNsRJ7nrLGMdnGtXkkvMuF2GESXCN2gPx2ScKouE",
+   "5GVu1hrRTiaG9vnKXsWMcER249N4wp1yZAWhaWx8JvbqB1HU"
+  ],
+  "identities": [
+   null,
+   null,
+   null
+  ],
+  "axons": [
+   {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0,
+    "protocol": 0,
+    "placeholder1": 0,
+    "placeholder2": 0
+   },
+   {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0,
+    "protocol": 0,
+    "placeholder1": 0,
+    "placeholder2": 0
+   },
+   {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0,
+    "protocol": 0,
+    "placeholder1": 0,
+    "placeholder2": 0
+   }
+  ],
+  "active": [
+   true,
+   false,
+   false
+  ],
+  "validator_permit": [
+   false,
+   false,
+   false
+  ],
+  "pruning_score": [],
+  "last_update": [
+   9598760,
+   9391022,
+   9491886
+  ],
+  "emission": [
+   0,
+   0,
+   0
+  ],
+  "dividends": [
+   0,
+   0,
+   0
+  ],
+  "incentives": [
+   0,
+   0,
+   0
+  ],
+  "consensus": [
+   0,
+   0,
+   0
+  ],
+  "trust": [],
+  "rank": [],
+  "block_at_registration": [
+   9598760,
+   9391022,
+   9491886
+  ],
+  "alpha_stake": [
+   0,
+   0,
+   0
+  ],
+  "tao_stake": [
+   0,
+   0,
+   0
+  ],
+  "total_stake": [
+   0,
+   0,
+   0
+  ],
+  "tao_dividends_per_hotkey": [
+   [
+    "5CXzzHm1PJaiqLLEucFiwCJwJ4Dp5z7pVQvHNPRwyYGxmBk1",
+    0
+   ],
+   [
+    "5GWhsMskfnPseFhTgUHW2sMhLVsKf8yfTtYQBRs2JYf4Qyt3",
+    0
+   ],
+   [
+    "5E1tBPjKRScdN3U3KKFxMPDo4ZoKsrkVPv79SzMEr7zeuEtF",
+    0
+   ]
+  ],
+  "alpha_dividends_per_hotkey": [
+   [
+    "5CXzzHm1PJaiqLLEucFiwCJwJ4Dp5z7pVQvHNPRwyYGxmBk1",
+    0
+   ],
+   [
+    "5GWhsMskfnPseFhTgUHW2sMhLVsKf8yfTtYQBRs2JYf4Qyt3",
+    0
+   ],
+   [
+    "5E1tBPjKRScdN3U3KKFxMPDo4ZoKsrkVPv79SzMEr7zeuEtF",
+    0
+   ]
+  ],
+  "collateral_locked": [
+   0,
+   0,
+   0
+  ],
+  "collateral_min": [
+   0,
+   0,
+   0
+  ],
+  "collateral_earned": [
+   0,
+   0,
+   0
+  ]
+ },
+ "get_subnet_hyperparams_v3": [
+  {
+   "name": "epoch_consensus",
+   "value": {
+    "U16": 0
+   }
+  },
+  {
+   "name": "kappa",
+   "value": {
+    "U16": 32767
+   }
+  },
+  {
+   "name": "immunity_period",
+   "value": {
+    "U16": 7200
+   }
+  }
+ ],
+ "get_neurons_lite": [
+  {
+   "hotkey": "5CXzzHm1PJaiqLLEucFiwCJwJ4Dp5z7pVQvHNPRwyYGxmBk1",
+   "coldkey": "5EAF9Tf35mfpw1UoqPJ8Dbf4Fhx1PZBosqJf28cmhThq5kJm",
+   "uid": 0,
+   "netuid": 1,
+   "active": true,
+   "axon_info": {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0,
+    "protocol": 0,
+    "placeholder1": 0,
+    "placeholder2": 0
+   },
+   "prometheus_info": {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0
+   },
+   "stake": [
+    [
+     "5EAF9Tf35mfpw1UoqPJ8Dbf4Fhx1PZBosqJf28cmhThq5kJm",
+     0
+    ]
+   ],
+   "rank": 0,
+   "emission": 0,
+   "incentive": 0,
+   "consensus": 0,
+   "trust": 0,
+   "validator_trust": 0,
+   "dividends": 0,
+   "last_update": 9598760,
+   "validator_permit": false,
+   "pruning_score": 65535
+  },
+  {
+   "hotkey": "5GWhsMskfnPseFhTgUHW2sMhLVsKf8yfTtYQBRs2JYf4Qyt3",
+   "coldkey": "5DPkFaFceNsRJ7nrLGMdnGtXkkvMuF2GESXCN2gPx2ScKouE",
+   "uid": 1,
+   "netuid": 1,
+   "active": false,
+   "axon_info": {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0,
+    "protocol": 0,
+    "placeholder1": 0,
+    "placeholder2": 0
+   },
+   "prometheus_info": {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0
+   },
+   "stake": [
+    [
+     "5DPkFaFceNsRJ7nrLGMdnGtXkkvMuF2GESXCN2gPx2ScKouE",
+     0
+    ]
+   ],
+   "rank": 0,
+   "emission": 0,
+   "incentive": 0,
+   "consensus": 0,
+   "trust": 0,
+   "validator_trust": 0,
+   "dividends": 0,
+   "last_update": 9391022,
+   "validator_permit": false,
+   "pruning_score": 65535
+  },
+  {
+   "hotkey": "5E1tBPjKRScdN3U3KKFxMPDo4ZoKsrkVPv79SzMEr7zeuEtF",
+   "coldkey": "5GVu1hrRTiaG9vnKXsWMcER249N4wp1yZAWhaWx8JvbqB1HU",
+   "uid": 2,
+   "netuid": 1,
+   "active": false,
+   "axon_info": {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0,
+    "protocol": 0,
+    "placeholder1": 0,
+    "placeholder2": 0
+   },
+   "prometheus_info": {
+    "block": 0,
+    "version": 0,
+    "ip": 0,
+    "port": 0,
+    "ip_type": 0
+   },
+   "stake": [
+    [
+     "5GVu1hrRTiaG9vnKXsWMcER249N4wp1yZAWhaWx8JvbqB1HU",
+     0
+    ]
+   ],
+   "rank": 0,
+   "emission": 0,
+   "incentive": 0,
+   "consensus": 0,
+   "trust": 0,
+   "validator_trust": 0,
+   "dividends": 0,
+   "last_update": 9491886,
+   "validator_permit": false,
+   "pruning_score": 65535
+  }
+ ]
+}
