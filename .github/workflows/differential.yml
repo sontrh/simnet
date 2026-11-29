@@ -1,0 +1,56 @@
+name: differential
+
+# The same scripted subnet on simnet and on the official localnet image (the runtime mainnet runs),
+# diffed call by call; then the node's epoch is replayed through simnet. See tools/differential.py.
+
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"  # weekly
+
+env:
+  IMAGE: ghcr.io/raofoundation/subtensor-localnet:v497
+
+jobs:
+  localnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[test]"
+      - name: start the localnet
+        run: docker run -d --name localnet -p 9944:9944 -p 9945:9945 "$IMAGE"
+      - name: wait for blocks
+        run: |
+          python - <<'EOF'
+          import time, bittensor as bt
+          deadline = time.monotonic() + 300
+          while True:
+              try:
+                  client = bt.Subtensor("ws://127.0.0.1:9944", fallback_endpoints=[], archive_endpoints=[])
+                  if client.block > 3:
+                      print("block", client.block, "spec", client.spec_version)
+                      break
+              except Exception as e:
+                  print("waiting:", type(e).__name__)
+              if time.monotonic() > deadline:
+                  raise SystemExit("localnet did not produce blocks")
+              time.sleep(3)
+          EOF
+      - name: differential run
+        run: python tools/differential.py ws://127.0.0.1:9944 --image "$IMAGE" --report differential.md --out captures
+      - if: always()
+        run: cat differential.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: failure()
+        run: docker logs localnet 2>&1 | tail -100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: differential
+          path: |
+            differential.md
+            captures/

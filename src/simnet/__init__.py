@@ -9,4 +9,4 @@ from .state import RAO, State
 __all__ = [
     "Account", "Chain", "DispatchFailed", "NETWORK", "NotSimulated", "RAO", "State", "SubnetHandle", "build_subnet",
 ]
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"

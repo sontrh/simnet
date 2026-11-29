@@ -85,6 +85,7 @@ class Chain:
 
     def __init__(self, state: Optional[State] = None, *, log: bool = False):
         self.state = state or State()
+        self.state.sudo_key = self.state.sudo_key or Account("Alice").ss58
         self.token_symbols: dict[int, str] = {}
         self.log: Optional[list[str]] = [] if log else None
         self.extrinsics: list[dict] = []  # every applied or refused call, in order

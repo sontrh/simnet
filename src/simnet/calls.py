@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Callable
 
+from bittensor.intents.hyperparameters import OWNER_HYPERPARAMETERS
+
 from .errors import DispatchFailed, NotSimulated
 from .state import U16_MAX, Axon, Neuron, State, Subnet
 
@@ -25,7 +27,7 @@ def handles(module: str, *functions: str):
     return register
 
 
-def event(module: str, name: str, **attributes) -> dict:
+def event(module: str, name: str, /, **attributes) -> dict:
     return {"event": {"module_id": module, "event_id": name, "attributes": attributes}}
 
 
@@ -105,6 +107,7 @@ def register_network(state: State, origin: str, p: dict) -> list[dict]:
     state.hotkey_owner[hotkey] = origin
     subnet = Subnet(netuid, owner_hotkey=hotkey, owner_coldkey=origin, registered_at=state.block, name=f"subnet {netuid}")
     subnet.last_step = state.block
+    subnet.hyper["yuma_version"] = 3  # init_new_network turns Yuma 3 on for every new subnet
     subnet.extra["locked"] = state.network_lock_cost
     state.subnets[netuid] = subnet
     append_neuron(state, subnet, hotkey, origin)
@@ -115,11 +118,11 @@ def register_network(state: State, origin: str, p: dict) -> list[dict]:
 def start_call(state: State, origin: str, p: dict) -> list[dict]:
     subnet = subnet_or_fail(state, p["netuid"])
     if origin != subnet.owner_coldkey:
-        raise DispatchFailed("NotSubnetOwner")
+        raise DispatchFailed("BadOrigin")  # ensure_subnet_owner
     if subnet.started:
         raise DispatchFailed("FirstEmissionBlockNumberAlreadySet")
     if state.block < subnet.registered_at + state.start_call_delay:
-        raise DispatchFailed("NeedWaitingMoreBlocksToStarCall")
+        raise DispatchFailed("StartCallNotReady")
     subnet.started = True
     subnet.hyper["subnet_is_active"] = True
     return [event("SubtensorModule", "FirstEmissionBlockNumberSet", netuid=subnet.netuid, block=state.block + 1)]
@@ -253,7 +256,9 @@ def set_weights(state: State, origin: str, p: dict) -> list[dict]:
     return [event("SubtensorModule", "WeightsSet", netuid=subnet.netuid, uid=uid)]
 
 
-# Owner hyperparameters --------------------------------------------------------------------------
+# Hyperparameters ---------------------------------------------------------------------------
+
+ROOT = "<root>"  # the origin of a call dispatched by Sudo.sudo
 
 # AdminUtils call parameter -> hyperparameter it sets (in Subnet.hyper, or Subnet.extra if marked)
 ADMIN_SETTERS: dict[str, str] = {
@@ -280,14 +285,35 @@ ENABLED_FLAGS = {
     "sudo_set_liquid_alpha_enabled": "liquid_alpha_enabled",
     "sudo_set_network_registration_allowed": "registration_allowed",
 }
+# Setters a subnet owner may call (the SDK's registry of owner hyperparameters); the rest need root.
+OWNER_SETTERS = {method for method, _ in OWNER_HYPERPARAMETERS.values()}
+MIN_TEMPO, MAX_TEMPO = 360, 50_400  # bounds on a tempo the owner sets; root may set any
+# Global limits simnet does not model. Setting one to 0 (no limit) matches simnet; other values are not simulated.
+UNMODELLED_LIMITS = {"sudo_set_network_rate_limit", "sudo_set_tx_rate_limit", "sudo_set_owner_hparam_rate_limit",
+                     "sudo_set_admin_freeze_window"}
+
+
+def admin_global(state: State, origin: str, function: str, p: dict) -> list[dict]:
+    if origin != ROOT:
+        raise DispatchFailed("BadOrigin")
+    (value,) = p.values()
+    if function == "sudo_set_start_call_delay":
+        state.start_call_delay = int(value)
+    elif int(value) != 0:
+        raise NotSimulated(f"AdminUtils.{function} with a nonzero value")
+    return []
 
 
 def admin(state: State, origin: str, function: str, p: dict) -> list[dict]:
+    if function == "sudo_set_start_call_delay" or function in UNMODELLED_LIMITS:
+        return admin_global(state, origin, function, p)
     subnet = state.subnets.get(int(p["netuid"]))
+    if origin != ROOT:
+        # ensure_subnet_owner_or_root: anyone but the owner is a bad origin, as is the owner on a root-only setter
+        if subnet is not None and origin != subnet.owner_coldkey or function not in OWNER_SETTERS:
+            raise DispatchFailed("BadOrigin")
     if subnet is None:
         raise DispatchFailed("SubnetDoesNotExist", "AdminUtils")
-    if origin != subnet.owner_coldkey:
-        raise DispatchFailed("NotSubnetOwner")
     values = {k: v for k, v in p.items() if k != "netuid"}
     if function in ENABLED_FLAGS and len(values) == 1:
         target, value = ENABLED_FLAGS[function], next(iter(values.values()))
@@ -296,6 +322,8 @@ def admin(state: State, origin: str, function: str, p: dict) -> list[dict]:
         target = ADMIN_SETTERS[name]
     else:
         raise NotSimulated(f"AdminUtils.{function}")
+    if target == "tempo" and origin != ROOT and not MIN_TEMPO <= int(value) <= MAX_TEMPO:
+        raise DispatchFailed("TempoOutOfBounds")
     if target.startswith("extra:"):
         subnet.extra[target[6:]] = value
     else:
@@ -305,8 +333,21 @@ def admin(state: State, origin: str, function: str, p: dict) -> list[dict]:
     return [event("AdminUtils", "HyperparameterSet", netuid=subnet.netuid, name=target)]
 
 
+@handles("Sudo", "sudo")
+def sudo(state: State, origin: str, p: dict) -> list[dict]:
+    """Run the inner call as root. The real chain reports an inner failure in a Sudid event, which the
+    SDK turns into a failed result with the inner error; simnet fails the call with that error directly."""
+    if origin != state.sudo_key:
+        raise DispatchFailed("BadSigner")  # the sudo transaction extension rejects it before it is included
+    inner = p["call"]
+    events = dispatch(state, ROOT, inner.module, inner.function, dict(inner.params))
+    return events + [event("Sudo", "Sudid", sudo_result={"Ok": None})]
+
+
 def dispatch(state: State, origin: str, module: str, function: str, params: dict) -> list[dict]:
     handler = HANDLERS.get((module, function))
+    if origin == ROOT and module != "AdminUtils":
+        raise NotSimulated(f"the root origin for {module}.{function}")
     if handler is not None:
         return handler(state, origin, params)
     if module == "AdminUtils" and function.startswith("sudo_set_"):

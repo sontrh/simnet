@@ -85,6 +85,7 @@ per_subnet(S, "SubnetOwner", lambda s: s.owner_coldkey)
 per_subnet(S, "SubnetOwnerHotkey", lambda s: s.owner_hotkey)
 per_subnet(S, "NetworksAdded", lambda s: True, default=False)
 per_subnet(S, "LastMechansimStepBlock", lambda s: s.last_step, default=0)
+STORAGE[("Sudo", "Key")] = lambda state, params: state.sudo_key or MISSING
 per_subnet(S, "SubtokenEnabled", lambda s: s.started, default=False)
 per_subnet(S, "SubnetName", lambda s: s.name.encode())
 per_neuron(S, "LastUpdate", lambda s, n: n.last_update)

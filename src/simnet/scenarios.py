@@ -32,7 +32,8 @@ from .chain import NETWORK, Chain
 
 # Neurons that never set weights (the owner, miners) stop counting as active after this many blocks,
 # so their staked emission does not dilute consensus. Warm-up covers it.
-SCENARIO_DEFAULTS = {"activity_cutoff": 1000, "weights_rate_limit": 100, "tempo": 100}
+# Yuma 2 unless a scenario sets yuma_version (new subnets on the chain start on Yuma 3)
+SCENARIO_DEFAULTS = {"activity_cutoff": 1000, "weights_rate_limit": 100, "tempo": 100, "yuma_version": 2}
 
 
 @dataclass

@@ -140,6 +140,7 @@ class State:
     network_lock_cost: int = 1000 * RAO
     start_call_delay: int = 10
     stake_threshold: int = 0  # StakeThreshold: stake weight below it counts as zero in epochs (mainnet: 1000 alpha)
+    sudo_key: str = ""  # Sudo.Key: the account whose Sudo.sudo calls run as root (Chain sets //Alice, as on localnet)
 
     def snapshot(self) -> "State":
         return copy.deepcopy(self)

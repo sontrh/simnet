@@ -5,7 +5,7 @@
 Reward share is a group's share of validator dividends or miner incentive, averaged after warm-up. Fair share is
 its share of validator stake (which compounds, since rewards are paid as stake), or of total miner quality.
 Ratio is reward over fair: 1.0 is paid in proportion, above 1.0 is overpaid. Alpha earned is summed after
-warm-up. The epoch is simnet's Yuma model (no liquid alpha, Yuma 3 bonds or commit-reveal).
+warm-up. The epoch is simnet's Yuma model: Yuma 2 unless a scenario sets `yuma_version`, no commit-reveal.
 
 ## baseline: PASS
 

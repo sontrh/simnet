@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bittensor._generated.errors import ERRORS
+from bittensor.error_map import DISPATCH_ERRORS
 from bittensor.result import ChainError
 
 _BY_NAME = {(info.pallet, info.name): info for info in ERRORS.values()}
@@ -24,11 +25,15 @@ class DispatchFailed(Exception):
 
     def __init__(self, name: str, pallet: str = "SubtensorModule", detail: str = ""):
         info = _BY_NAME.get((pallet, name))
-        if info is None:
+        if info is not None:
+            docs = info.docs
+        elif name in DISPATCH_ERRORS:  # BadOrigin and other errors raised outside any pallet
+            docs, pallet = DISPATCH_ERRORS[name][1], ""
+        else:
             raise ValueError(f"unknown chain error {pallet}.{name}")
         self.name = name
         self.pallet = pallet
-        self.docs = info.docs + (f" ({detail})" if detail else "")
+        self.docs = docs + (f" ({detail})" if detail else "")
         super().__init__(f"{pallet}.{name}: {self.docs}")
 
     def chain_error(self) -> ChainError:

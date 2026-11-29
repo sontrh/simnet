@@ -21,14 +21,17 @@ Working core, in progress. With bittensor 11.3:
 - `examples/lifecycle.py` runs a subnet's whole life through the unmodified SDK: register a subnet,
   start it, register a validator and three miners (through MEV Shield, as the SDK requires), stake,
   serve axons, set weights, run epochs. Miner incentive comes out 0.5 / 0.3 / 0.2, as weighted.
-- Refusals carry the chain's own error names (`SettingWeightsTooFast`, `NeuronNoValidatorPermit`, ...).
+- Refusals carry the chain's own error names (`SettingWeightsTooFast`, `NeuronNoValidatorPermit`, ...),
+  checked call by call against the official localnet image (below).
 - The rendered metagraph, hyperparameters and neurons match the keys and types of mainnet's.
 - Yuma 2, Yuma 3 (with or without liquid alpha) and Null epochs, matching real mainnet epochs to the
   chain's own rounding (below).
 - Adversarial scenarios and a robustness report (below).
-- 155 tests (107 of them mainnet replays), about 12 seconds, no network.
+- 157 tests (107 of them mainnet replays), about 12 seconds, no network.
 
-Next: a differential run against the official localnet image, commit-reveal delays, and a PyPI release.
+Not modelled yet: commit-reveal (new subnets on the chain start with it on; simnet starts them with it
+off), the stake pool's pricing (one TAO stakes as one alpha), child keys, root. Next: commit-reveal and a
+PyPI release.
 
 ## Replay against mainnet
 
@@ -45,6 +48,24 @@ commit-reveal subnets reveal weights in the epoch block itself, before the epoch
 ```bash
 python tools/capture_epochs.py --count 10    # needs network; public nodes keep ~256 blocks of state
 simnet replay tests/fixtures/epochs --report replay.md
+```
+
+## Differential run against a real node
+
+`tools/differential.py` runs one scripted subnet on simnet and on the official localnet image
+(`ghcr.io/raofoundation/subtensor-localnet:v497`, the runtime mainnet runs), through the same SDK calls:
+44 calls, 15 of which should be refused (wrong origin, too early, out of bounds, already done). Then it
+captures the node's last epoch and replays it through simnet. It runs in CI on every push: all 44
+outcomes match, and the replayed epoch matches to one u16 step ([report](docs/differential.md)).
+
+Building and running it found five things simnet had wrong, now fixed and tested: a non-owner's start call
+is `BadOrigin` and an early one `StartCallNotReady`, a `Sudo.sudo` from anyone but the sudo key is
+rejected as `BadSigner`, every new subnet starts on Yuma 3, and every successful hyperparameter change
+crashed. Stake values differ by design, since the node prices stake through the subnet's pool.
+
+```bash
+docker run -d -p 9944:9944 ghcr.io/raofoundation/subtensor-localnet:v497
+python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 ```
 
 Plan and architecture: [`docs/design.md`](docs/design.md).

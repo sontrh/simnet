@@ -6,7 +6,8 @@ with no node, no Docker and no test TAO.
 Track: **Bittensor Developer Tools & Infrastructure**. Status, 2026-11-29: the integration seam is proven
 (see [Bittensor integration](#bittensor-integration)) and the core simulator runs a whole subnet lifecycle
 through the unmodified SDK, with adversarial scenarios, a CLI and a [robustness report](robustness-report.md),
-and its epoch matches 107 real mainnet epochs to the chain's rounding ([replay](replay.md)). The differential run is the plan below.
+and its epoch matches 107 real mainnet epochs to the chain's rounding ([replay](replay.md)). A
+[differential run](differential.md) against the official localnet image matches call by call.
 
 ## Contents
 
@@ -103,15 +104,15 @@ def test_validator_sets_weights(simnet):
   item or call. Nothing is guessed.
 - **Epoch engine.** A Python port of the epoch functions in subtensor's `pallets/subtensor` (Apache-2.0):
   Yuma with stake-weighted median consensus clipped by `kappa`, bonds with their moving average, and
-  validator dividends; Null with its single permit holder. Liquid alpha comes later, after the base
-  match is exact.
+  validator dividends (Yuma 2 and 3, liquid alpha); Null with its single permit holder.
 - **Fidelity is measured, not asserted:**
   - *Shape contract.* The keys and types of every rendered runtime-API result are compared with
     captures from mainnet (the first, a 75-field metagraph, is in `spike/fixtures/`).
   - *Epoch replay.* Read one real subnet's weights, stake and bonds at a block, run the engine, compare
     incentive and dividends with what the chain wrote at the next epoch, and publish the error.
-  - *Differential run.* The same scripted scenario runs against simnet and against the official
-    localnet image in GitHub Actions; the results are diffed on every push.
+  - *Differential run.* The same scripted subnet runs against simnet and against the official
+    localnet image in GitHub Actions; call outcomes are diffed and the node's epoch is replayed through
+    simnet on every push. (Done: 44 of 44 outcomes match.)
 - **Packaging:** Python 3.10+, `bittensor>=11.3,<12`, pytest, no other runtime dependencies. Runs on
   ARM64 (it is developed on an Orange Pi 5).
 

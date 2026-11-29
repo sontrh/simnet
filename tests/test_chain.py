@@ -74,7 +74,7 @@ def test_refusals_carry_the_chain_error(simnet_chain, simnet_client, case):
         expected = "HotKeyAlreadyRegisteredInSubNet"
     elif case == "start call by a stranger":
         got = outcome(c, bt.StartCall(netuid=n), m)
-        expected = "NotSubnetOwner"
+        expected = "BadOrigin"
     elif case == "start call twice":
         got = outcome(c, bt.StartCall(netuid=n), s.owner)
         expected = "FirstEmissionBlockNumberAlreadySet"
@@ -141,3 +141,35 @@ def test_snapshot_branches_state(simnet_chain, simnet_client):
     assert simnet_chain.state.block != saved.block
     simnet_chain.state = saved
     assert simnet_client.block == saved.block
+
+
+def test_owner_hyperparameter_and_root_setters(simnet_chain, simnet_client):
+    s = build_subnet(simnet_chain, simnet_client, validators=1, miners=1)
+    subnet = simnet_chain.state.subnets[s.netuid]
+    alice, outsider = simnet_chain.account("Alice"), simnet_chain.account("Outsider", tao=10)
+    A = bt.calls.AdminUtils
+
+    def raw(call, wallet):
+        result = simnet_client.submit_call(call, wallet)
+        return "ok" if result.success else result.error.name
+
+    def sudo(call, wallet=alice):
+        return raw(bt.calls.Sudo.sudo(call=simnet_client.compose(call)), wallet)
+
+    assert outcome(simnet_client, bt.SetHyperparameter(netuid=s.netuid, name="immunity_period", value=77), s.owner) == "ok"
+    assert subnet.hyper["immunity_period"] == 77
+    assert outcome(simnet_client, bt.SetHyperparameter(netuid=s.netuid, name="immunity_period", value=1), outsider) == "BadOrigin"
+    # tempo: the owner within [MinTempo, MaxTempo], root anything; rate limits are root only
+    assert raw(A.sudo_set_tempo(netuid=s.netuid, tempo=20), s.owner) == "TempoOutOfBounds"
+    assert raw(A.sudo_set_weights_set_rate_limit(netuid=s.netuid, weights_set_rate_limit=0), s.owner) == "BadOrigin"
+    assert sudo(A.sudo_set_tempo(netuid=s.netuid, tempo=20), outsider) == "BadSigner"
+    assert sudo(A.sudo_set_tempo(netuid=s.netuid, tempo=20)) == "ok"
+    assert sudo(A.sudo_set_weights_set_rate_limit(netuid=s.netuid, weights_set_rate_limit=0)) == "ok"
+    assert (subnet.hyper["tempo"], subnet.hyper["weights_rate_limit"]) == (20, 0)
+    assert sudo(A.sudo_set_start_call_delay(delay=5)) == "ok" and simnet_chain.state.start_call_delay == 5
+    assert simnet_client.query(bt.storage.Sudo.Key) == alice.ss58
+
+
+def test_new_subnets_start_on_yuma3(simnet_chain, simnet_client):
+    s = build_subnet(simnet_chain, simnet_client, validators=1, miners=1)
+    assert simnet_chain.state.subnets[s.netuid].hyper["yuma_version"] == 3
