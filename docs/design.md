@@ -3,10 +3,10 @@
 A simulated Bittensor chain for testing subnet code written against SDK v11, in-process, in milliseconds,
 with no node, no Docker and no test TAO.
 
-Track: **Bittensor Developer Tools & Infrastructure**. Status, 2026-11-28: the integration seam is proven
+Track: **Bittensor Developer Tools & Infrastructure**. Status, 2026-11-29: the integration seam is proven
 (see [Bittensor integration](#bittensor-integration)) and the core simulator runs a whole subnet lifecycle
 through the unmodified SDK, with adversarial scenarios, a CLI and a [robustness report](robustness-report.md),
-and its epoch matches 29 real mainnet epochs ([replay](replay.md)). The differential run is the plan below.
+and its epoch matches 107 real mainnet epochs to the chain's rounding ([replay](replay.md)). The differential run is the plan below.
 
 ## Contents
 
@@ -156,5 +156,5 @@ def test_validator_sets_weights(simnet):
 | Risk | Plan |
 |---|---|
 | `Substrate` is defined in a private module and the SDK releases often. | Pin `bittensor>=11.3,<12`; a nightly job runs the suite against the newest release; the shape contract tests report drift by name. |
-| The engine does not match the chain exactly (bond rounding, liquid alpha). | Publish the measured replay error; leave liquid alpha out of the first release rather than approximate it. |
+| The engine does not match the chain exactly (bond rounding, liquid alpha). | Publish the measured replay error. (Done: within two u16 steps on 107 mainnet epochs, liquid alpha included.) |
 | Scope creep. | One subnet lifecycle and one validator loop, done well, before anything else. Unsupported calls fail with `NotSimulated`. |

@@ -1,6 +1,6 @@
 # simnet robustness report
 
-4 of 6 scenarios meet their expectations. simnet 0.1.0.dev0, bittensor 11.3.7.
+4 of 7 scenarios meet their expectations. simnet 0.1.0.dev0, bittensor 11.3.7.
 
 Reward share is a group's share of validator dividends or miner incentive, averaged after warm-up. Fair share is
 its share of validator stake (which compounds, since rewards are paid as stake), or of total miner quality.
@@ -81,6 +81,20 @@ One operator registers four hotkeys that serve the same good model. Yuma pays pe
 | sybil | miner | - | 4 | 0.454 | 0.450 | 1.01 | 558 |
 
 - pass: `sybil.ratio` = 1.01, expected <= 1.1
+
+## weight-copier-yuma3: FAIL
+
+The weight-copier scenario on a Yuma 3 subnet. Yuma 3 keeps each validator's bonds as its own moving average of its weights, which narrows the copier's edge (from about 0.7% to 0.2% here) but does not remove it. This scenario fails on purpose.
+
+120 epochs (60 warm-up), tempo 100, drift 0.03, seed 0. Rank correlation of miner quality and incentive: **1.00**.
+
+| group | role | policy | count | reward share | fair share | ratio | alpha earned |
+|---|---|---|---:|---:|---:|---:|---:|
+| honest | validator | honest | 4 | 0.830 | 0.830 | 1.00 | 2,042 |
+| copier | validator | copier | 1 | 0.170 | 0.170 | 1.00 | 418 |
+| miners | miner | - | 8 | 1.000 | 1.000 | 1.00 | 2,460 |
+
+- **FAIL**: `copier.ratio` = 1.00, expected <= 1.0
 
 ## weight-copier: FAIL
 

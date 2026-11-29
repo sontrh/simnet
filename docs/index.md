@@ -30,8 +30,9 @@ registration, staking, axons, weights, and the Yuma and Null epochs, with the ch
 - **Attack your incentive mechanism** before going live: `simnet run scenarios/` pits honest validators
   against weight copiers, colluding validators, a stake majority, lazy validators and sybil miners, with
   your own weight-setting code as a policy. See the [robustness report](robustness-report.md).
-- **Trust the numbers**: simnet's epoch is replayed against real mainnet epochs. Consensus and incentive
-  match within 0.002 on 29 of 29 subnets; see the [replay](replay.md).
+- **Trust the numbers**: simnet's epoch is replayed against real mainnet epochs. Consensus, incentive and
+  dividends match the chain to its own rounding on 107 of 107 subnets (Yuma 2, Yuma 3, liquid alpha,
+  Null); see the [replay](replay.md).
 
 ## Start
 

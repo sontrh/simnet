@@ -7,12 +7,11 @@ import pytest
 from simnet.replay import replay
 
 CAPTURES = sorted((pathlib.Path(__file__).parent / "fixtures" / "epochs").glob("*.json"))
+U16_STEP = 1 / 65535  # the chain stores consensus, incentive and dividends as u16 fractions
 
 
 @pytest.mark.parametrize("path", CAPTURES, ids=lambda p: p.stem)
 def test_epoch_matches_the_chain(path):
     r = replay(str(path))
-    assert r.error["consensus"] <= 2e-3
-    assert r.error["incentive"] <= 2e-3
-    if not any("bonds not modelled" in n for n in r.notes):
-        assert r.error["dividends"] <= 5e-3
+    for quantity in ("consensus", "incentive", "dividends"):
+        assert r.error[quantity] <= 2 * U16_STEP, quantity

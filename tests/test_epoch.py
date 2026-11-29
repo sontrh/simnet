@@ -117,3 +117,46 @@ def test_bonds_build_up_across_epochs():
     epoch.run(state, subnet)
     assert set(first) == {0, 1}
     assert subnet.bonds[0][2] >= first[0][2] * 0.99
+
+
+def test_yuma3_bonds_are_each_validators_own_moving_average():
+    # No previous bonds, alpha = 1 - 0.9 = 0.1: each bond is 0.1 x the (clipped) weight, not normalised.
+    state, subnet = make([60, 40, 0, 0], {0: {2: 1.0}, 1: {2: 0.5, 3: 0.5}})
+    subnet.hyper["yuma_version"] = 3
+    out = epoch.run(state, subnet)
+    assert subnet.bonds[0][2] == pytest.approx(0.1 * 65535, abs=1)
+    assert subnet.bonds[1][2] == pytest.approx(0.05 * 65535, abs=1)
+    # Each validator's share of a miner's bonds, times incentive, times its stake.
+    share0 = (2 / 3) * out["incentive"][2]
+    share1 = (1 / 3) * out["incentive"][2] + 1.0 * out["incentive"][3]
+    expected0 = share0 * 0.6 / (share0 * 0.6 + share1 * 0.4)
+    assert out["dividends"][0] == pytest.approx(expected0, abs=1e-6)
+
+
+def test_bonds_on_a_miner_registered_since_the_last_epoch_are_dropped():
+    state, subnet = make([100, 0, 0], {0: {1: 0.5, 2: 0.5}})
+    subnet.hyper["yuma_version"] = 3
+    subnet.bonds = {0: {1: 65535, 2: 65535}}
+    subnet.last_step = 500
+    subnet.neurons[2].registered_at = 600  # after the previous epoch: its old bonds belong to someone else
+    epoch.run(state, subnet)
+    assert subnet.bonds[0][1] == pytest.approx((0.9 + 0.05) * 65535, abs=1)
+    assert subnet.bonds[0][2] == pytest.approx(0.05 * 65535, abs=1)
+
+
+def test_liquid_alpha_drops_bonds_the_validator_no_longer_weights():
+    def bonds_after(liquid: bool) -> dict:
+        state, subnet = make([100, 0, 0], {0: {1: 1.0}})
+        subnet.hyper.update(yuma_version=3, liquid_alpha_enabled=liquid)
+        subnet.bonds = {0: {1: 32768, 2: 32768}}
+        subnet.last_step = 500  # the previous epoch, after every registration
+        for x in subnet.neurons:
+            x.consensus = 32768  # the previous epoch's consensus, which liquid alpha compares against
+        epoch.run(state, subnet)
+        return subnet.bonds[0]
+    assert bonds_after(False)[2] == pytest.approx(0.9 * 32768, abs=1)  # decays at the fixed alpha
+    assert 2 not in bonds_after(True)                                  # gone
+    # Weight 1.0 is 0.5 above the previous consensus: the sigmoid's midpoint, so alpha is halfway from low to high.
+    alpha = (45875 + 58982) / 2 / 65535
+    b = 32768 / 65535
+    assert bonds_after(True)[1] == pytest.approx(((1 - alpha) * b + alpha) * 65535, abs=1)

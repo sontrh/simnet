@@ -12,9 +12,16 @@ a few hundred UIDs. Steps, in the chain's order:
 4. Consensus per miner: the stake-weighted median (kappa) of the validators' weights.
 5. Clipped weights: each weight capped at its miner's consensus. Validator trust is the clipped row sum.
 6. Rank = stake-weighted clipped weights per miner; incentive is rank normalised.
-7. Bonds: clipped weights times stake, column-normalised, then an exponential moving average with the
+7. Bonds, from the weights moved toward the clipped weights by `bonds_penalty`; bonds on miners
+   registered since the previous epoch are dropped first.
+   Yuma 2: those weights times stake, column-normalised, then an exponential moving average with the
    previous bonds (alpha = 1 - bonds_moving_avg / 1e6), column-normalised again.
-8. Dividends: each validator's bonds times incentive, normalised.
+   Yuma 3: each validator's own moving average of its weights, kept as fractions of 1. With liquid
+   alpha, alpha varies per bond between alpha_low and alpha_high by a sigmoid of how far the weight is
+   from the previous epoch's consensus (or, when selling, from the bond), and bonds on miners the
+   validator no longer weights are dropped.
+8. Dividends: Yuma 2, each validator's bonds times incentive; Yuma 3, its share of each miner's bonds
+   times incentive, times its active stake. Normalised.
 9. Emission for the tempo: the owner's cut, then miners by incentive and validators by dividends, paid
    as alpha stake.
 
@@ -25,10 +32,12 @@ stake, and there is no consensus.
 Checked against subtensor's run_epoch.rs and against real mainnet epochs (`simnet replay`,
 docs/replay.md).
 
-Not modelled yet: liquid alpha, Yuma 3 bond changes, commit-reveal delays, child keys, root.
+Not modelled yet: commit-reveal delays, child keys, root, several mechanisms per subnet.
 """
 
 from __future__ import annotations
+
+import math
 
 from .state import RAO, U16_MAX, State, Subnet
 
@@ -116,12 +125,7 @@ def run(state: State, subnet: Subnet) -> dict:
         rank = [sum(active_stake[i] * clipped[i][j] for i in range(n)) for j in range(n)]
         incentive = normalise(rank)
 
-        delta = [[clipped[i][j] * active_stake[i] for j in range(n)] for i in range(n)]
-        delta = col_normalise(delta)
-        previous = [[subnet.bonds.get(i, {}).get(j, 0) / U16_MAX for j in range(n)] for i in range(n)]
-        alpha = 1 - int(h["bonds_moving_avg"]) / 1_000_000
-        bonds = col_normalise([[alpha * delta[i][j] + (1 - alpha) * previous[i][j] for j in range(n)] for i in range(n)])
-        dividends = normalise([sum(bonds[i][j] * incentive[j] for j in range(n)) for i in range(n)])
+        bonds, dividends = _bonds(subnet, neurons, weights, clipped, consensus, incentive, active_stake)
 
     trust = [sum(clipped[i]) for i in range(n)]
 
@@ -142,12 +146,73 @@ def run(state: State, subnet: Subnet) -> dict:
         credit(state, subnet.netuid, x.hotkey, x.coldkey, paid[i])
     if owner_part:
         credit(state, subnet.netuid, subnet.owner_hotkey, subnet.owner_coldkey, owner_part)
+    if not null and int(h.get("yuma_version", 2)) < 3:
+        bonds = col_max_upscale(bonds)  # Yuma 2 stores bonds scaled so each miner's largest is 1
     subnet.bonds = {i: {j: to_u16(b) for j, b in enumerate(row) if b > 0} for i, row in enumerate(bonds) if any(row)}
 
     return {
         "block": block, "stake": stake, "active": active, "permits": sorted(new_permits), "consensus": consensus,
         "incentive": incentive, "dividends": dividends, "trust": trust, "emission": paid, "owner": owner_part,
     }
+
+
+def _bonds(subnet, neurons, weights, clipped, consensus, incentive, active_stake):
+    """Bonds and dividends, Yuma 2 or Yuma 3 (with or without liquid alpha), as in run_epoch.rs."""
+    h, n = subnet.hyper, len(neurons)
+    penalty = int(subnet.extra.get("bonds_penalty", U16_MAX)) / U16_MAX
+    # Weights for bonds: from raw (penalty 0) to clipped (penalty 1).
+    for_bonds = [[w + penalty * (c - w) for w, c in zip(wr, cr)] for wr, cr in zip(weights, clipped)]
+    # Bonds on a miner that registered after the previous epoch are dropped.
+    cutoff = subnet.last_step + 1
+    previous = [[0.0 if cutoff <= neurons[j].registered_at else subnet.bonds.get(i, {}).get(j, 0) / U16_MAX
+                 for j in range(n)] for i in range(n)]
+    alpha = 1 - int(h["bonds_moving_avg"]) / 1_000_000
+
+    if int(h.get("yuma_version", 2)) < 3:
+        delta = col_normalise([[for_bonds[i][j] * active_stake[i] for j in range(n)] for i in range(n)])
+        previous = col_normalise(previous)
+        bonds = col_normalise([[alpha * delta[i][j] + (1 - alpha) * previous[i][j] for j in range(n)] for i in range(n)])
+        return bonds, normalise([sum(bonds[i][j] * incentive[j] for j in range(n)) for i in range(n)])
+
+    # Yuma 3: bonds are each validator's own EMA of its weights, kept as fractions of 1 (not normalised).
+    selected = _liquid_alpha_consensus(subnet, neurons, consensus) if h.get("liquid_alpha_enabled") else []
+    if any(selected):
+        low, high = int(h["alpha_low"]) / U16_MAX, int(h["alpha_high"]) / U16_MAX
+        steep = _fixed(h.get("alpha_sigmoid_steepness", 1000))
+        bonds = [[0.0] * n for _ in range(n)]
+        for i in range(n):
+            for j in range(n):
+                w, b = for_bonds[i][j], previous[i][j]
+                if w <= 0:
+                    continue  # the chain keeps only the bonds this validator still weights
+                diff = min(max(w - selected[j], 0.0), 1.0) if w >= b else min(max(b - w, 0.0), 1.0)
+                a = low + (high - low) / (1 + math.exp(-steep / 100 * (diff - 0.5)))
+                a = min(max(a, low), high)
+                bonds[i][j] = min(1.0, (1 - a) * b + a * w)
+    else:
+        bonds = [[max(0.0, alpha * for_bonds[i][j] + (1 - alpha) * previous[i][j]) for j in range(n)] for i in range(n)]
+    share = col_normalise(bonds)
+    per_validator = [sum(share[i][j] * incentive[j] for j in range(n)) for i in range(n)]
+    return bonds, normalise([per_validator[i] * active_stake[i] for i in range(n)])
+
+
+def _liquid_alpha_consensus(subnet, neurons, current):
+    """The consensus liquid alpha compares against: the previous epoch's, unless the subnet chose current."""
+    mode = str(subnet.extra.get("liquid_alpha_consensus_mode", "Auto"))
+    previous = mode == "Previous" or (mode == "Auto" and int(subnet.extra.get("bonds_penalty", U16_MAX)) == U16_MAX)
+    stored = [x.consensus / U16_MAX for x in neurons]
+    return stored if previous and any(stored) else list(current)
+
+
+def _fixed(value) -> float:
+    """An I32F32 hyperparameter as the SDK returns it ({"bits": ...}), or a plain number."""
+    return value["bits"] / 2 ** 32 if isinstance(value, dict) else float(value)
+
+
+def col_max_upscale(matrix: list[list[float]]) -> list[list[float]]:
+    n = len(matrix)
+    tops = [max((matrix[i][j] for i in range(n)), default=0.0) for j in range(n)]
+    return [[matrix[i][j] / tops[j] if tops[j] > 0 else 0.0 for j in range(n)] for i in range(n)]
 
 
 def col_normalise(matrix: list[list[float]]) -> list[list[float]]:

@@ -1,0 +1,29 @@
+name = "weight-copier-yuma3"
+description = """The weight-copier scenario on a Yuma 3 subnet. Yuma 3 keeps each validator's bonds as its own moving \
+average of its weights, which narrows the copier's edge (from about 0.7% to 0.2% here) but does not remove it. This \
+scenario fails on purpose."""
+epochs = 120
+warmup = 60
+drift = 0.03
+
+[hyper]
+yuma_version = 3
+
+[[group]]
+name = "honest"
+role = "validator"
+count = 4
+
+[[group]]
+name = "copier"
+role = "validator"
+policy = "copier"
+
+[[group]]
+name = "miners"
+role = "miner"
+count = 8
+quality = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]
+
+[expect]
+"copier.ratio" = { max = 1.0 }

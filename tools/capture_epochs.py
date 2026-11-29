@@ -35,8 +35,13 @@ async def capture(sub, netuid: int, head: int) -> dict | None:
         return None  # a registration in the epoch block: skip rather than guess the order
     hyper = {h["name"]: next(iter(h["value"].values()))
              for h in await sub.runtime_call("SubnetInfoRuntimeApi", "get_subnet_hyperparams_v3", [netuid], block_hash=before)}
+    for item, key in (("BondsPenalty", "bonds_penalty"), ("LiquidAlphaConsensusMode", "liquid_alpha_consensus_mode"),
+                      ("LastYumaStepBlock", "last_yuma_step_block")):
+        hyper[key] = await sub.query("SubtensorModule", item, [netuid], block_hash=before)
+    previous_consensus = await sub.query("SubtensorModule", "ConsensusByMechanism", [netuid], block_hash=before)
     weights = await sub.query_map("SubtensorModule", "Weights", [netuid], block_hash=before)
     bonds = await sub.query_map("SubtensorModule", "Bonds", [netuid], block_hash=before)
+    weights_at = await sub.query_map("SubtensorModule", "Weights", [netuid], block_hash=after)
     return {
         "netuid": netuid,
         "epoch_block": epoch_block,
@@ -44,11 +49,12 @@ async def capture(sub, netuid: int, head: int) -> dict | None:
         "owner_hotkey": mg0["owner_hotkey"],
         "tao_weight": await sub.query("SubtensorModule", "TaoWeight", [], block_hash=before),
         "stake_threshold": await sub.query("SubtensorModule", "StakeThreshold", [], block_hash=before),
-        "hyper": {k: mg0.get(k, hyper.get(k)) for k in HYPER} | {k: v for k, v in hyper.items() if "yuma" in k or "consensus" in k},
-        "before": {k: mg0[k] for k in BEFORE}
+        "hyper": {k: mg0.get(k, hyper.get(k)) for k in HYPER} | hyper,
+        "before": {k: mg0[k] for k in BEFORE} | {"previous_consensus": list(previous_consensus or [])}
                   | {"weights": {int(i): [[int(j), int(w)] for j, w in row] for i, row in weights if row},
                      "bonds": {int(i): [[int(j), int(b)] for j, b in row] for i, row in bonds if row}},
-        "after": {k: mg1[k] for k in AFTER},
+        "after": {k: mg1[k] for k in AFTER}
+                 | {"weights": {int(i): [[int(j), int(w)] for j, w in row] for i, row in weights_at if row}},
     }
 
 

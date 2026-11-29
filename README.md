@@ -23,32 +23,31 @@ Working core, in progress. With bittensor 11.3:
   serve axons, set weights, run epochs. Miner incentive comes out 0.5 / 0.3 / 0.2, as weighted.
 - Refusals carry the chain's own error names (`SettingWeightsTooFast`, `NeuronNoValidatorPermit`, ...).
 - The rendered metagraph, hyperparameters and neurons match the keys and types of mainnet's.
-- Yuma (consensus, clipping, bonds, dividends) and Null epochs, checked against real mainnet epochs
-  (below).
+- Yuma 2, Yuma 3 (with or without liquid alpha) and Null epochs, matching real mainnet epochs to the
+  chain's own rounding (below).
 - Adversarial scenarios and a robustness report (below).
-- 73 tests, about 3 seconds, no network.
+- 155 tests (107 of them mainnet replays), about 12 seconds, no network.
 
-Next: Yuma 3 bonds and liquid alpha, a differential run against the official localnet image, and
-commit-reveal.
+Next: a differential run against the official localnet image, commit-reveal delays, and a PyPI release.
 
 ## Replay against mainnet
 
 `tools/capture_epochs.py` records a subnet's state one block before a real epoch and what the chain
-computed in it; `simnet replay` runs simnet's epoch on the same state. On 29 mainnet subnets
-([table](docs/replay.md)):
-
-- consensus and incentive match within 0.002 on **29 of 29**;
-- dividends match within 0.005 on **13 of 13** where simnet models them (Yuma 2 without liquid alpha, and
-  Null); Yuma 3 bonds are not modelled yet.
+computed in it; `simnet replay` runs simnet's epoch on the same state. On **107 mainnet subnets**
+(73 Yuma 2, 24 Yuma 3, 5 Yuma 3 with liquid alpha, 5 Null; [table](docs/replay.md)), consensus, incentive
+and dividends all match the chain within two u16 steps (0.00003), that is, to the chain's own rounding.
 
 The replay found three rules simnet had wrong, now fixed and tested: the subnet owner's hotkey may weight
 itself (the "burn" pattern) and always holds a validator permit, an epoch is weighed by the permits held
-going in, and under Null consensus every staker earns dividends by stake.
+going in, and under Null consensus every staker earns dividends by stake. A wider capture then showed that
+commit-reveal subnets reveal weights in the epoch block itself, before the epoch runs.
 
 ```bash
 python tools/capture_epochs.py --count 10    # needs network; public nodes keep ~256 blocks of state
 simnet replay tests/fixtures/epochs --report replay.md
-``` Plan and architecture: [`docs/design.md`](docs/design.md).
+```
+
+Plan and architecture: [`docs/design.md`](docs/design.md).
 
 ```bash
 pip install -e ".[test]"
@@ -74,7 +73,8 @@ What the shipped scenarios show with simnet's Yuma model ([full report](docs/rob
 | `colluding-majority` | 60% of the stake takes all miner incentive (fails on purpose: kappa = 0.5 is the line) |
 | `lazy-validator` | a validator that stops setting weights keeps earning until it goes inactive, then its bonds decay |
 | `sybil-miners` | four hotkeys serving one model are each paid by quality, so the operator earns four times |
-| `weight-copier` | a validator that copies consensus earns 1% more per stake than honest ones (fails on purpose: commit-reveal is the defence) |
+| `weight-copier` | a validator that copies consensus earns 0.7% more per stake than honest ones (fails on purpose: commit-reveal is the defence) |
+| `weight-copier-yuma3` | the same on Yuma 3: the copier's edge narrows to 0.2% but does not go away (fails on purpose) |
 
 A policy can be your own validator code: `policy = "mypackage.weights:set_weights"`, a function that takes a
 `simnet.scenarios.View` (epoch, uid, the SDK client, this epoch's miner scores) and returns `{uid: weight}`.
