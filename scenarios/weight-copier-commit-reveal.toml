@@ -1,14 +1,14 @@
 name = "weight-copier-commit-reveal"
 description = """The weight copier of `weight-copier`, on a subnet that turns commit-reveal on with a reveal period of \
-three epochs. Honest validators' weights are three epochs old when they count, for everyone alike; the copier can only copy \
-what has already been revealed, so its weights are twice as old, and miner quality has drifted away from them."""
+two epochs. Weights open just after the reveal epoch is computed and count one epoch later, for everyone alike; the copier can \
+only copy what has already been revealed, so its weights are about twice as old, and miner quality has drifted away from them."""
 epochs = 120
 warmup = 60
 drift = 0.03
 
 [hyper]
 commit_reveal_weights_enabled = true
-commit_reveal_period = 3
+commit_reveal_period = 2
 
 [[group]]
 name = "honest"

@@ -7,7 +7,7 @@ from what the chain computed, for any UID, as a fraction of 1 (u16 values divide
 
 - Consensus, incentive and dividends within two u16 steps (0.00003) of the chain: **107 of 107**
   subnets, across Yuma 2, Yuma 3, Yuma 3 with liquid alpha, and Null consensus.
-- Commit-reveal subnets reveal weights in the epoch block itself, before the epoch runs; the capture
+- A commit-reveal subnet may open commits in the epoch block itself, before the epoch runs; the capture
   reads the weights stored at that block.
 
 | netuid | name | block | UIDs | weight rows | consensus | incentive | dividends | notes |

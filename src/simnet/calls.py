@@ -403,18 +403,24 @@ def commit_timelocked_weights(state: State, origin: str, p: dict) -> list[dict]:
 
 
 def reveal_timelocked(state: State, subnet: Subnet) -> list[dict]:
-    """Open the commits whose epoch has come, as the chain does just before it runs that epoch.
+    """Open the timelocked commits that are due at this block, before any epoch of this block runs.
 
-    The chain needs the commit's drand round by then; simnet takes it as published. A commit that no
-    longer passes the checks of `set_weights` is dropped and its validator's old weights stay.
+    A commit can be opened during its reveal epoch, from the block its drand round is out. The chain tries
+    at every block of that epoch and drops what is still sealed when the next one comes. A commit that no
+    longer passes the checks of `set_weights` is dropped too, and its validator's old weights stay.
     """
-    epoch = subnet.epoch_index + 1  # the one about to run
+    epoch = current_epoch(state, subnet)  # counts the one about to run
     due = epoch - int(subnet.hyper["commit_reveal_period"])
-    opened = []
-    for commit in [c for c in subnet.timelocked if c.epoch == due]:
+    opened, kept = [], []
+    for commit in subnet.timelocked:
         payload = timelock.open_commit(commit.sealed)
+        if commit.epoch > due or commit.epoch == due and payload and state.block < payload.opens_at:
+            kept.append(commit)
+            continue
         error = None
-        if payload is None or payload.hotkey != bytes(ss58_decode(commit.hotkey)):
+        if commit.epoch < due:
+            error = "ExpiredWeightCommit"  # not a dispatch error: the chain removes it without a word
+        elif payload is None or payload.hotkey != bytes(ss58_decode(commit.hotkey)):
             error = "HotkeyMismatch"  # not a dispatch error: the chain only logs it
         else:
             uids, values = list(payload.uids), list(payload.values)
@@ -425,7 +431,7 @@ def reveal_timelocked(state: State, subnet: Subnet) -> list[dict]:
                 error = failure.name
         opened.append({"block": state.block, "netuid": subnet.netuid, "hotkey": commit.hotkey,
                        "commit_block": commit.block, "error": error})
-    subnet.timelocked = [c for c in subnet.timelocked if c.epoch > due]
+    subnet.timelocked = kept
     return opened
 
 

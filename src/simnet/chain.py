@@ -112,8 +112,9 @@ class Chain:
         for _ in range(blocks):
             self.state.block += 1
             for subnet in self.state.subnets.values():
-                if subnet.epoch_due(self.state.block):
+                if subnet.timelocked:
                     self.reveals += calls.reveal_timelocked(self.state, subnet)
+                if subnet.epoch_due(self.state.block):
                     subnet.last_epoch = self.state.block
                     subnet.epoch_index += 1
                     epoch.run(self.state, subnet)

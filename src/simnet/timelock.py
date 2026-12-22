@@ -5,12 +5,18 @@ the chain decrypts them once that round's signature is published. An offline cha
 signature. So simnet watches the SDK's own encryption call: the SDK still encrypts for real and submits
 the real ciphertext, and simnet remembers what went into each one, to open it when the chain would.
 Nothing is changed in what the SDK computes or returns.
+
+When that is depends on the round. The SDK predicts the reveal epoch's block and then aims three blocks
+past it (`SECURITY_BLOCK_OFFSET` in bittensor-core), so that the round is on the chain by then. The weights
+are therefore stored just after that epoch is computed, and count from the next one.
 """
 
 from __future__ import annotations
 
 import functools
 import hashlib
+import math
+import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Optional
@@ -18,6 +24,7 @@ from typing import Optional
 import bittensor_core
 
 KEEP = 20_000  # commits remembered, oldest forgotten first
+DRAND_GENESIS, DRAND_PERIOD = 1_692_803_367, 3  # drand quicknet, seconds
 
 
 @dataclass(frozen=True)
@@ -28,6 +35,7 @@ class Payload:
     uids: tuple[int, ...]
     values: tuple[int, ...]
     version_key: int
+    opens_at: int  # the first block by which the commit's drand round is out
 
 
 _payloads: OrderedDict[bytes, Payload] = OrderedDict()
@@ -47,8 +55,11 @@ def watch() -> None:
     def watched(*args, **kwargs):
         commit, reveal_round = encrypt(*args, **kwargs)
         if not args:  # the SDK passes everything by name
+            # the SDK counts from the wall clock, simnet in blocks: turn the wait back into blocks
+            wait = DRAND_GENESIS + reveal_round * DRAND_PERIOD - time.time()
+            opens_at = int(kwargs["current_block"]) + max(0, math.ceil(wait / float(kwargs["block_time"])))
             _payloads[_digest(commit)] = Payload(bytes(kwargs["hotkey"]), tuple(kwargs["uids"]),
-                                                 tuple(kwargs["weights"]), int(kwargs["version_key"]))
+                                                 tuple(kwargs["weights"]), int(kwargs["version_key"]), opens_at)
             while len(_payloads) > KEEP:
                 _payloads.popitem(last=False)
         return commit, reveal_round

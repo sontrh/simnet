@@ -42,10 +42,10 @@ def main() -> None:
         name = "off" if not period else f"{period} epoch{'s' if period > 1 else ''}"
         lines.append(f"| {name} | {cells[0]} | {cells[1]} |")
         print(lines[-1], flush=True)
-    lines += ["", "At a period of one epoch, the chain's default, the numbers are the same as with commit-reveal off: a commit",
-              "made in an epoch is opened just before that epoch's results are computed, so it is no older than plain weights,",
-              "and the last consensus is public either way. It does hide a validator's weights within the epoch, which this",
-              "copier does not look at. Longer periods make the copier's information older than the honest validators'."]
+    lines += ["", "Even at the chain's default of one epoch the copier loses most of its edge. The SDK times a commit to open a few",
+              "blocks after the reveal epoch is computed ([measured on mainnet](reveal-timing.md)), so weights count one epoch",
+              "later than the period says. What the copier copies is then older than what the honest validators measured. From",
+              "two epochs on, copying pays less than honest work on both versions of Yuma."]
     if args.report:
         pathlib.Path(args.report).write_text("\n".join(lines) + "\n")
 

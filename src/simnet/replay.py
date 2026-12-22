@@ -63,7 +63,7 @@ def build(snap: dict) -> tuple[State, Subnet]:
         weight = before["alpha_stake"][uid] + before["tao_stake"][uid] * tao_weight
         if weight:
             state.stake[(hotkey, f"cold-{uid}", netuid)] = int(weight)
-    # Commit-reveal subnets reveal weights in the epoch block itself, before the epoch runs, so the
+    # A commit-reveal subnet may open commits in the epoch block itself, before the epoch runs, so the
     # weights the epoch used are the ones stored at the epoch block (when the capture has them).
     weights = snap["after"].get("weights", before["weights"])
     subnet.weights = {int(i): {int(j): int(w) for j, w in row} for i, row in weights.items()}
@@ -114,7 +114,7 @@ def markdown(results: list[Replay]) -> str:
         "",
         f"- Consensus, incentive and dividends within two u16 steps (0.00003) of the chain: **{within} of {len(results)}**",
         "  subnets, across Yuma 2, Yuma 3, Yuma 3 with liquid alpha, and Null consensus.",
-        "- Commit-reveal subnets reveal weights in the epoch block itself, before the epoch runs; the capture",
+        "- A commit-reveal subnet may open commits in the epoch block itself, before the epoch runs; the capture",
         "  reads the weights stored at that block.",
         "",
         "| netuid | name | block | UIDs | weight rows | consensus | incentive | dividends | notes |",

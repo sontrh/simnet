@@ -84,7 +84,7 @@ One operator registers four hotkeys that serve the same good model. Yuma pays pe
 
 ## weight-copier-commit-reveal: PASS
 
-The weight copier of `weight-copier`, on a subnet that turns commit-reveal on with a reveal period of three epochs. Honest validators' weights are three epochs old when they count, for everyone alike; the copier can only copy what has already been revealed, so its weights are twice as old, and miner quality has drifted away from them.
+The weight copier of `weight-copier`, on a subnet that turns commit-reveal on with a reveal period of two epochs. Weights open just after the reveal epoch is computed and count one epoch later, for everyone alike; the copier can only copy what has already been revealed, so its weights are about twice as old, and miner quality has drifted away from them.
 
 120 epochs (60 warm-up), tempo 100, drift 0.03, seed 0. Rank correlation of miner quality and incentive: **1.00**.
 

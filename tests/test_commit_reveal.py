@@ -22,7 +22,7 @@ def error(result):
 
 
 @pytest.mark.parametrize("period", [1, 2, 3])
-def test_weights_count_in_their_reveal_epoch(simnet_chain, simnet_client, period):
+def test_weights_open_just_after_their_reveal_epoch_starts(simnet_chain, simnet_client, period):
     s, v, uids = subnet(simnet_chain, simnet_client, period)
     result = simnet_client.execute(bt.SetWeights(netuid=s.netuid, uids=uids, weights=[0.5, 0.3, 0.2]), v)
     assert result.success and result.data["reveal_round"] > 0
@@ -33,6 +33,15 @@ def test_weights_count_in_their_reveal_epoch(simnet_chain, simnet_client, period
     for _ in range(period):
         assert state.weights == {}  # nobody can read them yet
         simnet_chain.advance_epoch(s.netuid)
+    # The SDK aims the drand round three blocks past the epoch block, as mainnet shows
+    simnet_chain.advance(2)
+    assert state.weights == {}
+    simnet_chain.advance(1)
+    assert set(state.weights[s.uid(simnet_chain, v)]) == set(uids)
+    assert simnet_chain.reveals[0]["block"] == state.last_epoch + 3
+    # so that epoch was computed without them: they count in the next one
+    assert [float(simnet_client.subnets.metagraph(s.netuid).neuron(u).incentive) for u in uids] == [0, 0, 0]
+    simnet_chain.advance_epoch(s.netuid)
     metagraph = simnet_client.subnets.metagraph(s.netuid)
     assert [round(float(metagraph.neuron(u).incentive), 3) for u in uids] == [0.5, 0.3, 0.2]
     assert simnet_client.weights.timelocked_weight_commits(s.netuid) == {}
@@ -57,8 +66,19 @@ def test_a_commit_dropped_at_its_reveal_says_why(simnet_chain, simnet_client):
     simnet_chain.state.subnets[s.netuid].hyper["weights_version"] = 9  # the owner moves on before the reveal
     simnet_chain.advance_epoch(s.netuid)
     simnet_chain.advance_epoch(s.netuid)
+    simnet_chain.advance(3)
     assert simnet_chain.state.subnets[s.netuid].weights == {}
     assert [r["error"] for r in simnet_chain.reveals] == ["IncorrectWeightVersionKey"]
+
+
+def test_a_commit_whose_round_is_out_too_late_expires(simnet_chain, simnet_client):
+    s, v, uids = subnet(simnet_chain, simnet_client)
+    assert simnet_client.execute(bt.SetWeights(netuid=s.netuid, uids=uids, weights=[1, 1, 1]), v).success
+    simnet_chain.advance_epoch(s.netuid)
+    simnet_chain.state.subnets[s.netuid].hyper["tempo"] = 2  # the reveal epoch is over before the round is out
+    simnet_chain.advance(2)
+    assert simnet_chain.state.subnets[s.netuid].weights == {}
+    assert [r["error"] for r in simnet_chain.reveals] == ["ExpiredWeightCommit"]
 
 
 def test_a_commit_does_not_count_on_a_miner_that_registered_after_it(simnet_chain, simnet_client):

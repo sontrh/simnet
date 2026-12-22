@@ -33,7 +33,8 @@ registration, staking, axons, weights, and the Yuma and Null epochs, with the ch
   against weight copiers, colluding validators, a stake majority, lazy validators and sybil miners, with
   your own weight-setting code as a policy. See the [robustness report](robustness-report.md).
 - **Choose a reveal period with numbers**: how long weights must stay sealed before copying them stops
-  paying. At the chain's default of one epoch, it still does; see the [reveal period table](reveal-period.md).
+  paying. One epoch, the chain's default, takes most of the copier's edge; two take all of it. See the
+  [reveal period table](reveal-period.md), and [when mainnet really opens weights](reveal-timing.md).
 - **Trust the numbers**: simnet's epoch is replayed against real mainnet epochs. Consensus, incentive and
   dividends match the chain to its own rounding on 107 of 107 subnets (Yuma 2, Yuma 3, liquid alpha,
   Null); see the [replay](replay.md). And on every push, a scripted subnet runs on simnet and on the
