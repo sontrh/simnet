@@ -48,6 +48,8 @@ A subnet team that wants to know whether its validator and miner code works has 
 | Local node | Docker, a gigabyte of memory or more, and seconds to minutes per scenario |
 | Hand-written mocks | Each team writes its own, and they drift from what the SDK really asks of the chain |
 
+Most teams end up with the last one. Of the 32 mainnet subnets whose public code pins bittensor 11, 24 wrote their own stand-in for the chain ([list](https://github.com/sontrh/simnet/blob/main/docs/stand-ins.md)). Two of them call it a "minimal stand-in for the removed bt.MockSubtensor".
+
 None of them answers the other question a team has before going live: what happens when a validator copies weights, a third of the stake colludes, or one miner registers four times?
 
 simnet is one place for both: a chain fast enough for unit tests, and scripted adversaries to throw at it.
@@ -79,7 +81,7 @@ Rules worth knowing:
 - **Time moves only when you say so.** `chain.advance(blocks)` and `chain.advance_epoch(netuid)` move the clock; each submitted call also takes one block.
 - **An epoch runs every `tempo` blocks**, 100 by default here so that tests stay short.
 - **A refusal carries the chain's name for it**, such as `StartCallNotReady` or `RevealTooEarly`, so code that handles errors can be tested too. The chain calls many refused weight calls just `BadRequest`; simnet does the same and adds the reason to the message.
-- **Sealed weights really are encrypted.** The SDK encrypts them to a drand round as usual. simnet remembers what the SDK put in, and opens each commit in its reveal epoch without asking drand. `chain.reveals` lists every opened commit, and why one was dropped, which the real chain keeps to itself.
+- **Sealed weights really are encrypted.** The SDK encrypts them to a drand round as usual. simnet remembers what the SDK put in, and opens each commit when its drand round is due, without asking drand. `chain.reveals` lists every opened commit, and why one was dropped, which the real chain keeps to itself.
 - **State can branch.** Snapshot a chain, try something, and go back.
 
 ## Test your own code
@@ -132,19 +134,19 @@ What the shipped scenarios show ([full report](https://github.com/sontrh/simnet/
 | `sybil-miners` | Four hotkeys serving one model are each paid by quality, so the operator earns four times. |
 | `weight-copier` | A validator that copies consensus earns 0.7% more per stake than honest ones. **Fails on purpose.** |
 | `weight-copier-yuma3` | The same on Yuma 3: the copier's edge narrows to 0.2% but does not go away. **Fails on purpose.** |
-| `weight-copier-commit-reveal` | Weights stay sealed for three epochs: the copier's information is stale, and copying earns less than honest work. |
+| `weight-copier-commit-reveal` | With a reveal period of two epochs the copier's information is stale, and copying earns less than honest work. |
 
-**Commit-reveal stops this copier only if weights stay sealed long enough.** What copying the last consensus earns, compared with a fair share, as a mean of three random seeds ([full table](https://github.com/sontrh/simnet/blob/main/docs/reveal-period.md)):
+**How long must weights stay sealed before copying stops paying?** What copying the last consensus earns, compared with a fair share, as a mean of three random seeds ([full table](https://github.com/sontrh/simnet/blob/main/docs/reveal-period.md)):
 
-| Weights stay sealed for | Yuma 2 | Yuma 3 |
+| Reveal period | Yuma 2 | Yuma 3 |
 |---|---:|---:|
-| no time: commit-reveal off | +0.7% | +0.4% |
-| 1 epoch | +0.7% | +0.4% |
-| 2 epochs | +0.2% | -0.2% |
-| 3 epochs | -0.2% | -0.7% |
-| 5 epochs | -0.9% | -1.7% |
+| commit-reveal off | +0.7% | +0.4% |
+| 1 epoch, the chain's default | +0.2% | -0.2% |
+| 2 epochs | -0.2% | -0.7% |
+| 3 epochs | -0.6% | -1.2% |
+| 5 epochs | -1.2% | -2.1% |
 
-One epoch is the chain's default. A commit is then opened just before its own epoch is computed, so it is no older than plain weights would be, and the consensus being copied is public either way.
+**Most sealed weights miss the epoch they were meant for.** The SDK aims a commit's drand round three blocks past the reveal epoch, so the chain opens it just after that epoch is computed, and it counts one tempo later. On mainnet that happened to [300 of 440 commits](https://github.com/sontrh/simnet/blob/main/docs/reveal-timing.md) on 55 subnets. simnet does the same.
 
 **A policy can be your own validator code.** Write `policy = "mypackage.weights:set_weights"`: a function that takes a `simnet.scenarios.View` (epoch, uid, the SDK client, this epoch's miner scores) and returns `{uid: weight}`.
 
@@ -162,11 +164,11 @@ A simulator is worth as much as its distance from the real thing, so that distan
 
 **The same script on a real node.** `tools/differential.py` runs one scripted subnet on simnet and on the official localnet image (`ghcr.io/raofoundation/subtensor-localnet:v601`, the runtime mainnet runs): 59 calls, 22 of which must be refused (wrong origin, too early, out of bounds, already done). CI repeats it on every push. All 59 outcomes match, and the node's last epoch replays to within one u16 step ([report](https://github.com/sontrh/simnet/blob/main/docs/differential.md)).
 
-Both found real mistakes, now fixed and tested. Among them:
+These checks, and watching mainnet, found real mistakes, now fixed and tested. Among them:
 
 - a subnet owner's hotkey may weight itself, and always holds a validator permit;
 - under Null consensus every staker earns dividends by stake;
-- commit-reveal subnets reveal their weights in the epoch block itself, before the epoch runs;
+- timelocked weights open a few blocks after the reveal epoch, not in time for it;
 - every new subnet starts on Yuma 3;
 - an epoch comes every `tempo` blocks, not `tempo + 1`;
 - a start call from someone who is not the owner is `BadOrigin`, and an early one `StartCallNotReady`.
@@ -188,6 +190,7 @@ To repeat the measurements above:
 ```sh
 simnet replay tests/fixtures/epochs --report replay.md   # the captured epochs, offline
 python tools/capture_epochs.py --count 10                # capture new ones from mainnet, read-only
+python tools/reveal_timing.py                            # follow mainnet for an epoch: when do sealed weights open?
 
 docker run -d -p 9944:9944 ghcr.io/raofoundation/subtensor-localnet:v601
 python tools/differential.py ws://127.0.0.1:9944 --report differential.md
@@ -195,7 +198,7 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 
 ## Tests
 
-- **Unit and replay** (`pytest`): 170 tests, 107 of them mainnet epochs. No network; about 20 seconds on an Orange Pi 5.
+- **Unit and replay** (`pytest`): 171 tests, 107 of them mainnet epochs. No network; about 20 seconds on an Orange Pi 5.
 - **Shapes**: the keys and types of the rendered metagraph, neurons and hyperparameters are compared with captures from mainnet.
 - **Scenarios**: CI runs all eight, and requires the five that should pass to pass.
 - **Differential**: the run against a real node, on every push and once a week.
@@ -204,7 +207,7 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 ## Limits
 
 - **Commit-reveal is off on a new subnet**, to keep tests simple; on the chain it starts on.
-- **Drand is taken as punctual.** On the chain, a commit whose round is late is opened a few blocks later.
+- **Drand is taken as punctual.** simnet opens a commit at the block its round is due; on the chain the round arrives two or three blocks later.
 - **No stake pool pricing.** One TAO stakes as one alpha, so stake values differ from the chain's while the pattern of who is paid does not.
 - **Registration price is fixed.** It does not rise and fall with demand.
 - **No child keys, root network, sub-mechanisms, EVM, proxies or multisig.** Asking for them raises `NotSimulated`.
