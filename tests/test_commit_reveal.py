@@ -42,7 +42,13 @@ def test_weights_count_in_their_reveal_epoch(simnet_chain, simnet_client, period
 def test_plain_weights_are_refused(simnet_chain, simnet_client):
     s, v, uids = subnet(simnet_chain, simnet_client)
     call = CALLS.set_weights(netuid=s.netuid, dests=uids, weights=[1, 1, 1], version_key=0)
-    assert error(simnet_client.submit_call(call, v, signer="hotkey")) == "CommitRevealEnabled"
+    assert error(simnet_client.submit_call(call, v, signer="hotkey")) == "BadRequest"  # as the chain names it
+
+
+def test_bad_request_says_why(simnet_chain, simnet_client):
+    s, v, uids = subnet(simnet_chain, simnet_client)
+    call = CALLS.set_weights(netuid=s.netuid, dests=uids, weights=[1, 1, 1], version_key=0)
+    assert "CommitRevealEnabled" in simnet_client.submit_call(call, v, signer="hotkey").message
 
 
 def test_a_commit_dropped_at_its_reveal_says_why(simnet_chain, simnet_client):
@@ -81,23 +87,23 @@ def test_manual_commit_and_reveal(simnet_chain, simnet_client):
 
     assert reveal() == "NoWeightsCommitFound"
     assert commit() is None
-    assert commit() == "CommittingWeightsTooFast"
+    assert commit() == "RateLimitExceeded"
     assert reveal() == "RevealTooEarly"
-    assert reveal([1]) == "InvalidRevealCommitHashNotMatch"
+    assert reveal([1]) == "NoWeightsCommitFound"
     simnet_chain.advance_epoch(n)
     assert reveal() is None
     assert simnet_chain.state.subnets[n].weights[s.uid(simnet_chain, v)] == dict(zip(uids, values))
     assert commit() is None
     simnet_chain.advance_epoch(n)
     simnet_chain.advance_epoch(n)
-    assert reveal() == "ExpiredWeightCommit"
+    assert reveal() == "RevealTooEarly"  # the chain says so for a late one too
 
 
 def test_commits_need_commit_reveal(simnet_chain, simnet_client):
     s = build_subnet(simnet_chain, simnet_client, validators=1, miners=1)
     simnet_chain.advance(50)
     call = CALLS.commit_weights(netuid=s.netuid, commit_hash="0x" + "00" * 32)
-    assert error(simnet_client.submit_call(call, s.validators[0], signer="hotkey")) == "CommitRevealDisabled"
+    assert error(simnet_client.submit_call(call, s.validators[0], signer="hotkey")) == "BadRequest"
 
 
 def test_a_foreign_ciphertext_is_not_guessed_at(simnet_chain, simnet_client):

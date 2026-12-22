@@ -259,6 +259,71 @@ def check_weights(state: State, subnet: Subnet, origin: str, dests: list[int], w
     return uid
 
 
+SETS = ("set_weights", "set_mechanism_weights")
+HASHES = ("commit_weights", "commit_mechanism_weights")
+TIMELOCKS = ("commit_timelocked_weights", "commit_timelocked_mechanism_weights")
+REVEALS = ("reveal_weights", "reveal_mechanism_weights")
+
+# The guard's refusals that keep a name of their own; the chain reports every other one as BadRequest.
+GUARD_NAMES = {
+    "HotKeyNotRegisteredInSubNet": "HotKeyNotRegisteredInSubNet", "NoWeightsCommitFound": "NoWeightsCommitFound",
+    "RevealTooEarly": "RevealTooEarly", "CommittingWeightsTooFast": "RateLimitExceeded",
+    "SettingWeightsTooFast": "RateLimitExceeded",
+}
+
+
+def guard(state: State, origin: str, module: str, function: str, p: dict) -> None:
+    """Refuse a weight call that cannot succeed before it enters a block, as runtime 601 does (497 did not).
+
+    The chain then reports only a code, `BadRequest` for most reasons. simnet reports the same name and
+    puts the reason in the message.
+    """
+    if module != "SubtensorModule" or function not in SETS + HASHES + TIMELOCKS + REVEALS:
+        return
+    reason = _weight_call_fault(state, origin, function, p)
+    if reason:
+        raise DispatchFailed(GUARD_NAMES.get(reason, "BadRequest"), detail=f"simnet: the reason is {reason}")
+
+
+def _weight_call_fault(state: State, origin: str, function: str, p: dict) -> str | None:
+    """The checks of subtensor's guards/check_weights.rs and check_rate_limits.rs, in their order."""
+    subnet = state.subnets.get(int(p["netuid"]))
+    uid = subnet.uid_of(origin) if subnet else None
+    uids, values = p.get("dests", p.get("uids", [])), p.get("weights", p.get("values", []))
+    if len(uids) != len(values):
+        return "WeightVecNotEqualSize"
+    if uid is None:
+        return "HotKeyNotRegisteredInSubNet"
+    neuron, h = subnet.neurons[uid], subnet.hyper
+    if int(h["epoch_consensus"]) == 1 and not neuron.validator_permit:
+        return "NeuronNoValidatorPermit"
+    if len(uids) > len(subnet.neurons):
+        return "UidsLengthExceedUidsInSubNet"
+    on = bool(h["commit_reveal_weights_enabled"])
+    if function in SETS:
+        if on:
+            return "CommitRevealEnabled"
+        if int(p["version_key"]) < int(h["weights_version"]):
+            return "IncorrectWeightVersionKey"
+        if not neuron.validator_permit and [int(u) for u in uids] != [uid]:
+            return "NeuronNoValidatorPermit"
+    elif not on:
+        return "CommitRevealDisabled"
+    if function in TIMELOCKS and int(p["commit_reveal_version"]) != COMMIT_REVEAL_VERSION:
+        return "IncorrectCommitRevealVersion"
+    if function in REVEALS:
+        sealed = _hash_of(origin, subnet, p)
+        commit = next((c for c in subnet.hashed if c.hotkey == origin and c.sealed == sealed), None)
+        if commit is None:
+            return "NoWeightsCommitFound"
+        if current_epoch(state, subnet) != commit.epoch + int(h["commit_reveal_period"]):
+            return "RevealTooEarly"  # also when it is too late
+        return None
+    if neuron.last_update > 0 and state.block - neuron.last_update < int(h["weights_rate_limit"]):
+        return "SettingWeightsTooFast" if function in SETS else "CommittingWeightsTooFast"
+    return None
+
+
 def main_mechanism(state: State, p: dict) -> Subnet:
     subnet = subnet_or_fail(state, p["netuid"], "MechanismDoesNotExist")
     if int(p.get("mecid", 0)) != 0:
@@ -387,7 +452,7 @@ def reveal_weights(state: State, origin: str, p: dict) -> list[dict]:
     if not subnet.hyper["commit_reveal_weights_enabled"]:
         raise DispatchFailed("CommitRevealDisabled")
     uids, values = [int(u) for u in p["uids"]], [int(v) for v in p["values"]]
-    sealed = weights_hash(origin, subnet.netuid, uids, values, [int(s) for s in p["salt"]], int(p["version_key"]))
+    sealed = _hash_of(origin, subnet, p)
     epoch = current_epoch(state, subnet)
     mine = [c for c in subnet.hashed if c.hotkey == origin]
     live = [c for c in mine if not subnet.expired(c, epoch)]
@@ -404,6 +469,10 @@ def reveal_weights(state: State, origin: str, p: dict) -> list[dict]:
     subnet.hashed = [c for c in subnet.hashed if c.hotkey != origin or c in later]
     return [event("SubtensorModule", "WeightsSet", netuid=subnet.netuid, uid=uid),
             event("SubtensorModule", "WeightsRevealed", who=origin, netuid=subnet.netuid, commit_hash="0x" + sealed.hex())]
+
+
+def _hash_of(origin: str, subnet: Subnet, p: dict) -> bytes:
+    return weights_hash(origin, subnet.netuid, *([int(x) for x in p[k]] for k in ("uids", "values", "salt")), int(p["version_key"]))
 
 
 def weights_hash(hotkey: str, netuid: int, uids: list[int], values: list[int], salt: list[int], version_key: int) -> bytes:

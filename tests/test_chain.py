@@ -96,14 +96,14 @@ def test_refusals_carry_the_chain_error(simnet_chain, simnet_client, case):
     elif case == "weights without permit":
         simnet_chain.state.subnets[n].neurons[miners[0]].validator_permit = False
         got = outcome(c, bt.SetWeights(netuid=n, uids=[miners[1]], weights=[1.0], version_key=7), m)
-        expected = "NeuronNoValidatorPermit"
+        expected = "BadRequest"  # the runtime refuses it before it enters a block, without a name
     elif case == "weights too fast":
         assert outcome(c, bt.SetWeights(netuid=n, uids=miners, weights=[1, 1], version_key=7), v) == "ok"
         got = outcome(c, bt.SetWeights(netuid=n, uids=miners, weights=[1, 1], version_key=7), v)
         expected = "SettingWeightsTooFast"
     elif case == "old version key":
         got = outcome(c, bt.SetWeights(netuid=n, uids=miners, weights=[1, 1], version_key=3), v)
-        expected = "IncorrectWeightVersionKey"
+        expected = "BadRequest"
     elif case == "serve twice":
         assert outcome(c, bt.ServeAxon(netuid=n, ip="10.0.0.1", port=8091), m) == "ok"
         got = outcome(c, bt.ServeAxon(netuid=n, ip="10.0.0.1", port=8092), m)
@@ -127,7 +127,6 @@ PREFLIGHT_WORDS = {
     "HotKeyAlreadyRegisteredInSubNet": "already registered",
     "NotEnoughBalanceToStake": "balance",
     "DuplicateUids": "duplicate",
-    "IncorrectWeightVersionKey": "version",
 }
 
 

@@ -294,6 +294,7 @@ class Chain:
         record = {"block": self.state.block, "signer": signer, "module": module, "function": function, "params": params}
         extrinsic_id = f"{self.state.block}-0001"
         try:
+            calls.guard(self.state, signer, module, function, params)
             events = calls.dispatch(self.state, signer, module, function, params)
         except DispatchFailed as failure:
             self.extrinsics.append({**record, "error": failure.name})
