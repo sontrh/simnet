@@ -1,10 +1,10 @@
 # Differential run: simnet against a real node
 
-The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v497`, through the same bittensor SDK calls
+The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v601`, through the same bittensor SDK calls
 (2026-12-22, `tools/differential.py`, run in CI on every push).
 
-- Call outcomes that differ: **0 of 45**
-- The node's last epoch (block 327) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00002, dividends 0.00001)
+- Call outcomes that differ: **0 of 59**
+- The node's last epoch (block 632) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00001, dividends 0.00001)
 
 | step | simnet | node | |
 |---|---|---|---|
@@ -49,10 +49,24 @@ The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v
 | serve axon DiffMiner2 | ok | ok |  |
 | serve axon DiffMiner3 | ok | ok |  |
 | serve axon again at once | ServingRateLimitExceeded | ServingRateLimitExceeded |  |
-| miner without a permit sets weights | NeuronNoValidatorPermit | NeuronNoValidatorPermit |  |
+| miner without a permit sets weights | BadRequest | BadRequest |  |
 | unregistered hotkey sets weights | refused by the SDK: not_registered | refused by the SDK: not_registered |  |
 | validator 1 sets weights | ok | ok |  |
 | validator 2 sets weights | ok | ok |  |
+| commit with commit-reveal off | BadRequest | BadRequest |  |
+| root: tempo for commit-reveal | ok | ok |  |
+| owner enables commit-reveal | ok | ok |  |
+| plain weights with commit-reveal on | BadRequest | BadRequest |  |
+| reveal without a commit | NoWeightsCommitFound | NoWeightsCommitFound |  |
+| commit a hash | ok | ok |  |
+| reveal in the epoch of the commit | RevealTooEarly | RevealTooEarly |  |
+| reveal with another salt | NoWeightsCommitFound | NoWeightsCommitFound |  |
+| reveal in the next epoch | ok | ok |  |
+| revealed weights are the committed ones | ok | ok |  |
+| commit a hash again | ok | ok |  |
+| reveal one epoch too late | RevealTooEarly | RevealTooEarly |  |
+| set weights as a timelocked commit | ok | ok |  |
+| an epoch is one tempo long | ok | ok |  |
 
 After the last epoch (stake differs by design: simnet stakes one TAO as one alpha, the node prices it
 through the subnet's pool, so values may differ while the pattern should not):
@@ -60,8 +74,8 @@ through the subnet's pool, so values may differ while the pattern should not):
 | UID | who | permit (simnet / node) | incentive | dividends |
 |---:|---|---|---|---|
 | 0 | DiffOwner | True / True | 0.0000 / 0.0000 | 0.0000 / 0.0000 |
-| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7736 / 0.8579 |
-| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2264 / 0.1421 |
-| 3 | DiffMiner1 | True / True | 0.5302 / 0.5196 | 0.0000 / 0.0000 |
-| 4 | DiffMiner2 | True / True | 0.3181 / 0.3118 | 0.0000 / 0.0000 |
-| 5 | DiffMiner3 | True / True | 0.1518 / 0.1686 | 0.0000 / 0.0000 |
+| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7824 / 0.8657 |
+| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2176 / 0.1342 |
+| 3 | DiffMiner1 | True / True | 0.5296 / 0.5190 | 0.0000 / 0.0000 |
+| 4 | DiffMiner2 | True / True | 0.3178 / 0.3114 | 0.0000 / 0.0000 |
+| 5 | DiffMiner3 | True / True | 0.1526 / 0.1696 | 0.0000 / 0.0000 |

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" alt="simnet logo: a terminal prompt above the name simnet" width="180">
+  <img src="https://raw.githubusercontent.com/sontrh/simnet/main/docs/logo.png" alt="simnet logo: a terminal prompt above the name simnet" width="180">
 </p>
 
 <h1 align="center">simnet</h1>
@@ -18,9 +18,9 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 | | |
 |---|---|
 | Works with | bittensor 11.3.11 and newer 11.x, Python 3.10 to 3.13. A nightly job tests the newest SDK release. |
-| Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
-| Checked against the chain | [107 real mainnet epochs](docs/replay.md) replayed to the chain's own rounding, and [45 calls](docs/differential.md) with the same outcome on the official localnet node |
-| Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](docs/design.md) |
+| Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, commit-reveal, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
+| Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [59 calls](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 601 |
+| Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](https://github.com/sontrh/simnet/blob/main/docs/design.md) |
 | Demo video | [youtu.be/qxz8gnk4KXs](https://youtu.be/qxz8gnk4KXs) (2:39) |
 
 ## Contents
@@ -69,12 +69,15 @@ The SDK keeps doing its own work: building calls, preflight checks, weight norma
 | Neurons | register at the current price or up to a limit, through MEV Shield as the SDK requires; pruning on a full subnet; serve an axon |
 | Stake and balances | transfer, add stake, remove stake |
 | Weights | set weights, with the version, rate limit, permit and length checks |
+| Commit-reveal | timelocked commits, which `SetWeights` makes by itself when a subnet asks for them; manual commits by hash, and their reveal |
 | Epochs | Yuma 2, Yuma 3, liquid alpha, Null; consensus, incentive, dividends, bonds, validator permits |
 
 Rules worth knowing:
 
 - **Time moves only when you say so.** `chain.advance(blocks)` and `chain.advance_epoch(netuid)` move the clock; each submitted call also takes one block.
-- **A refusal carries the chain's name for it**, such as `SettingWeightsTooFast` or `NeuronNoValidatorPermit`, so code that handles errors can be tested too.
+- **An epoch runs every `tempo` blocks**, 100 by default here so that tests stay short.
+- **A refusal carries the chain's name for it**, such as `StartCallNotReady` or `RevealTooEarly`, so code that handles errors can be tested too. The chain calls many refused weight calls just `BadRequest`; simnet does the same and adds the reason to the message.
+- **Sealed weights really are encrypted.** The SDK encrypts them to a drand round as usual. simnet remembers what the SDK put in, and opens each commit in its reveal epoch without asking drand. `chain.reveals` lists every opened commit, and why one was dropped, which the real chain keeps to itself.
 - **State can branch.** Snapshot a chain, try something, and go back.
 
 ## Test your own code
@@ -89,7 +92,7 @@ def test_incentive_follows_weights(simnet_chain, simnet_client):
     subnet = simnet.build_subnet(simnet_chain, simnet_client, validators=1, miners=3)
     validator = subnet.validators[0]
     uids = [subnet.uid(simnet_chain, m) for m in subnet.miners]
-    simnet_chain.advance(100)  # past the weights rate limit
+    simnet_chain.advance(50)  # past the weights rate limit
 
     # call your own validator here; this line stands in for it
     simnet_client.execute(bt.SetWeights(netuid=subnet.netuid, uids=uids, weights=[0.5, 0.3, 0.2]), validator)
@@ -98,6 +101,8 @@ def test_incentive_follows_weights(simnet_chain, simnet_client):
     metagraph = simnet_client.subnets.metagraph(subnet.netuid)
     assert [round(float(metagraph.neuron(u).incentive), 3) for u in uids] == [0.5, 0.3, 0.2]
 ```
+
+To test on a subnet with commit-reveal, pass `hyper={"commit_reveal_weights_enabled": True}` to `build_subnet`. Your validator code stays the same.
 
 Outside pytest, connect a client yourself:
 
@@ -114,7 +119,7 @@ A scenario is a TOML file of validator and miner groups. Validators have a stake
 simnet run scenarios/ --report report.md   # exits 1 if any scenario misses its expectations
 ```
 
-What the shipped scenarios show ([full report](docs/robustness-report.md)):
+What the shipped scenarios show ([full report](https://github.com/sontrh/simnet/blob/main/docs/robustness-report.md)):
 
 | Scenario | Result |
 |---|---|
@@ -123,8 +128,21 @@ What the shipped scenarios show ([full report](docs/robustness-report.md)):
 | `colluding-majority` | 60% of the stake takes all miner incentive. **Fails on purpose**: `kappa` = 0.5 is the line. |
 | `lazy-validator` | A validator that stops setting weights keeps earning until it goes inactive, then its bonds decay. |
 | `sybil-miners` | Four hotkeys serving one model are each paid by quality, so the operator earns four times. |
-| `weight-copier` | A validator that copies consensus earns 0.7% more per stake than honest ones. **Fails on purpose**: commit-reveal is the defence. |
+| `weight-copier` | A validator that copies consensus earns 0.7% more per stake than honest ones. **Fails on purpose.** |
 | `weight-copier-yuma3` | The same on Yuma 3: the copier's edge narrows to 0.2% but does not go away. **Fails on purpose.** |
+| `weight-copier-commit-reveal` | Weights stay sealed for three epochs: the copier's information is stale, and copying earns less than honest work. |
+
+**Commit-reveal stops this copier only if weights stay sealed long enough.** What copying the last consensus earns, compared with a fair share, as a mean of three random seeds ([full table](https://github.com/sontrh/simnet/blob/main/docs/reveal-period.md)):
+
+| Weights stay sealed for | Yuma 2 | Yuma 3 |
+|---|---:|---:|
+| no time: commit-reveal off | +0.7% | +0.4% |
+| 1 epoch | +0.7% | +0.4% |
+| 2 epochs | +0.2% | -0.2% |
+| 3 epochs | -0.2% | -0.7% |
+| 5 epochs | -0.9% | -1.7% |
+
+One epoch is the chain's default. A commit is then opened just before its own epoch is computed, so it is no older than plain weights would be, and the consensus being copied is public either way.
 
 **A policy can be your own validator code.** Write `policy = "mypackage.weights:set_weights"`: a function that takes a `simnet.scenarios.View` (epoch, uid, the SDK client, this epoch's miner scores) and returns `{uid: weight}`.
 
@@ -140,7 +158,7 @@ A simulator is worth as much as its distance from the real thing, so that distan
 | Compared | consensus, incentive and dividends of every neuron |
 | Largest error | two u16 steps (0.00003), which is the chain's own rounding |
 
-**The same script on a real node.** `tools/differential.py` runs one scripted subnet on simnet and on the official localnet image (`ghcr.io/raofoundation/subtensor-localnet:v497`): 45 calls, 16 of which must be refused (wrong origin, too early, out of bounds, already done). CI repeats it on every push. All 45 outcomes match, and the node's last epoch replays to within one u16 step ([report](docs/differential.md)).
+**The same script on a real node.** `tools/differential.py` runs one scripted subnet on simnet and on the official localnet image (`ghcr.io/raofoundation/subtensor-localnet:v601`, the runtime mainnet runs): 59 calls, 22 of which must be refused (wrong origin, too early, out of bounds, already done). CI repeats it on every push. All 59 outcomes match, and the node's last epoch replays to within one u16 step ([report](https://github.com/sontrh/simnet/blob/main/docs/differential.md)).
 
 Both found real mistakes, now fixed and tested. Among them:
 
@@ -148,6 +166,7 @@ Both found real mistakes, now fixed and tested. Among them:
 - under Null consensus every staker earns dividends by stake;
 - commit-reveal subnets reveal their weights in the epoch block itself, before the epoch runs;
 - every new subnet starts on Yuma 3;
+- an epoch comes every `tempo` blocks, not `tempo + 1`;
 - a start call from someone who is not the owner is `BadOrigin`, and an early one `StartCallNotReady`.
 
 ## Try it
@@ -168,21 +187,22 @@ To repeat the measurements above:
 simnet replay tests/fixtures/epochs --report replay.md   # the captured epochs, offline
 python tools/capture_epochs.py --count 10                # capture new ones from mainnet, read-only
 
-docker run -d -p 9944:9944 ghcr.io/raofoundation/subtensor-localnet:v497
+docker run -d -p 9944:9944 ghcr.io/raofoundation/subtensor-localnet:v601
 python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 ```
 
 ## Tests
 
-- **Unit and replay** (`pytest`): 158 tests, 107 of them mainnet epochs. No network; about 20 seconds on an Orange Pi 5.
+- **Unit and replay** (`pytest`): 170 tests, 107 of them mainnet epochs. No network; about 20 seconds on an Orange Pi 5.
 - **Shapes**: the keys and types of the rendered metagraph, neurons and hyperparameters are compared with captures from mainnet.
-- **Scenarios**: CI runs all seven, and requires the four that should pass to pass.
+- **Scenarios**: CI runs all eight, and requires the five that should pass to pass.
 - **Differential**: the run against a real node, on every push and once a week.
 - **Nightly**: the suite against the newest bittensor release, because the seam belongs to the SDK and can move. It did in December 2026: registration changed to `register_limit` and Shield keys gained an expiry. simnet follows both.
 
 ## Limits
 
-- **No commit-reveal yet.** New subnets on the chain start with it on; simnet starts them with it off.
+- **Commit-reveal is off on a new subnet**, to keep tests simple; on the chain it starts on.
+- **Drand is taken as punctual.** On the chain, a commit whose round is late is opened a few blocks later.
 - **No stake pool pricing.** One TAO stakes as one alpha, so stake values differ from the chain's while the pattern of who is paid does not.
 - **Registration price is fixed.** It does not rise and fall with demand.
 - **No child keys, root network, sub-mechanisms, EVM, proxies or multisig.** Asking for them raises `NotSimulated`.
@@ -192,13 +212,13 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 
 ```
 src/simnet/        the chain: state, reads, calls, epochs; scenarios, reports, CLI, pytest plugin
-scenarios/         seven adversarial scenarios (TOML)
+scenarios/         eight adversarial scenarios (TOML)
 examples/          a subnet's whole life through the SDK
-tools/             capture mainnet epochs, run the differential against a node
+tools/             capture mainnet epochs, run the differential against a node, sweep the reveal period
 tests/             unit tests, mainnet shapes and 107 captured epochs
-docs/              design notes, replay table, differential and robustness reports
+docs/              design notes, replay table, differential, robustness and reveal-period reports
 ```
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/sontrh/simnet/blob/main/LICENSE).

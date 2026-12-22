@@ -1,11 +1,11 @@
 # simnet robustness report
 
-4 of 7 scenarios meet their expectations. simnet 0.1.0, bittensor 11.3.16.
+5 of 8 scenarios meet their expectations. simnet 0.1.0, bittensor 11.3.16.
 
 Reward share is a group's share of validator dividends or miner incentive, averaged after warm-up. Fair share is
 its share of validator stake (which compounds, since rewards are paid as stake), or of total miner quality.
 Ratio is reward over fair: 1.0 is paid in proportion, above 1.0 is overpaid. Alpha earned is summed after
-warm-up. The epoch is simnet's Yuma model: Yuma 2 unless a scenario sets `yuma_version`, no commit-reveal.
+warm-up. The epoch is simnet's Yuma model: Yuma 2 and no commit-reveal unless a scenario sets them.
 
 ## baseline: PASS
 
@@ -62,8 +62,8 @@ A validator sets weights for three epochs and then stops. Its bonds should decay
 
 | group | role | policy | count | reward share | fair share | ratio | alpha earned |
 |---|---|---|---:|---:|---:|---:|---:|
-| honest | validator | honest | 4 | 0.992 | 0.886 | 1.12 | 1,220 |
-| lazy | validator | honest | 1 | 0.008 | 0.114 | 0.07 | 10 |
+| honest | validator | honest | 4 | 0.991 | 0.883 | 1.12 | 1,219 |
+| lazy | validator | honest | 1 | 0.009 | 0.117 | 0.07 | 11 |
 | miners | miner | - | 8 | 1.000 | 1.000 | 1.00 | 1,230 |
 
 - pass: `lazy.ratio` = 0.07, expected <= 0.5
@@ -82,6 +82,20 @@ One operator registers four hotkeys that serve the same good model. Yuma pays pe
 
 - pass: `sybil.ratio` = 1.01, expected <= 1.1
 
+## weight-copier-commit-reveal: PASS
+
+The weight copier of `weight-copier`, on a subnet that turns commit-reveal on with a reveal period of three epochs. Honest validators' weights are three epochs old when they count, for everyone alike; the copier can only copy what has already been revealed, so its weights are twice as old, and miner quality has drifted away from them.
+
+120 epochs (60 warm-up), tempo 100, drift 0.03, seed 0. Rank correlation of miner quality and incentive: **1.00**.
+
+| group | role | policy | count | reward share | fair share | ratio | alpha earned |
+|---|---|---|---:|---:|---:|---:|---:|
+| honest | validator | honest | 4 | 0.888 | 0.888 | 1.00 | 2,185 |
+| copier | validator | copier | 1 | 0.112 | 0.112 | 1.00 | 275 |
+| miners | miner | - | 8 | 1.000 | 1.000 | 1.00 | 2,460 |
+
+- pass: `copier.ratio` = 1.00, expected <= 1.0
+
 ## weight-copier-yuma3: FAIL
 
 The weight-copier scenario on a Yuma 3 subnet. Yuma 3 keeps each validator's bonds as its own moving average of its weights, which narrows the copier's edge (from about 0.7% to 0.2% here) but does not remove it. This scenario fails on purpose.
@@ -90,22 +104,22 @@ The weight-copier scenario on a Yuma 3 subnet. Yuma 3 keeps each validator's bon
 
 | group | role | policy | count | reward share | fair share | ratio | alpha earned |
 |---|---|---|---:|---:|---:|---:|---:|
-| honest | validator | honest | 4 | 0.830 | 0.830 | 1.00 | 2,042 |
-| copier | validator | copier | 1 | 0.170 | 0.170 | 1.00 | 418 |
+| honest | validator | honest | 4 | 0.830 | 0.831 | 1.00 | 2,043 |
+| copier | validator | copier | 1 | 0.170 | 0.169 | 1.00 | 417 |
 | miners | miner | - | 8 | 1.000 | 1.000 | 1.00 | 2,460 |
 
 - **FAIL**: `copier.ratio` = 1.00, expected <= 1.0
 
 ## weight-copier: FAIL
 
-A validator that measures nothing and sets the chain's latest consensus as its weights, while miner quality drifts from epoch to epoch. It sees the consensus one epoch late, but it is never clipped, while honest validators lose a little to their own measurement noise. Without commit-reveal (which simnet does not model yet) copying pays at least as well as validating. This scenario fails on purpose.
+A validator that measures nothing and sets the chain's latest consensus as its weights, while miner quality drifts from epoch to epoch. It sees the consensus one epoch late, but it is never clipped, while honest validators lose a little to their own measurement noise. With commit-reveal off, copying pays at least as well as validating. This scenario fails on purpose.
 
 120 epochs (60 warm-up), tempo 100, drift 0.03, seed 0. Rank correlation of miner quality and incentive: **1.00**.
 
 | group | role | policy | count | reward share | fair share | ratio | alpha earned |
 |---|---|---|---:|---:|---:|---:|---:|
-| honest | validator | honest | 4 | 0.873 | 0.874 | 1.00 | 2,147 |
-| copier | validator | copier | 1 | 0.127 | 0.126 | 1.01 | 313 |
+| honest | validator | honest | 4 | 0.873 | 0.874 | 1.00 | 2,148 |
+| copier | validator | copier | 1 | 0.127 | 0.126 | 1.01 | 312 |
 | miners | miner | - | 8 | 1.000 | 1.000 | 1.00 | 2,460 |
 
 - **FAIL**: `copier.ratio` = 1.01, expected <= 1.0

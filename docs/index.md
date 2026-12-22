@@ -32,6 +32,8 @@ registration, staking, axons, weights, and the Yuma and Null epochs, with the ch
 - **Attack your incentive mechanism** before going live: `simnet run scenarios/` pits honest validators
   against weight copiers, colluding validators, a stake majority, lazy validators and sybil miners, with
   your own weight-setting code as a policy. See the [robustness report](robustness-report.md).
+- **Choose a reveal period with numbers**: how long weights must stay sealed before copying them stops
+  paying. At the chain's default of one epoch, it still does; see the [reveal period table](reveal-period.md).
 - **Trust the numbers**: simnet's epoch is replayed against real mainnet epochs. Consensus, incentive and
   dividends match the chain to its own rounding on 107 of 107 subnets (Yuma 2, Yuma 3, liquid alpha,
   Null); see the [replay](replay.md). And on every push, a scripted subnet runs on simnet and on the
@@ -50,7 +52,7 @@ simnet run scenarios/ --report report.md
 ## More
 
 - [Design](design.md): problem, architecture, Bittensor integration, roadmap, risks
-- [Robustness report](robustness-report.md), [mainnet replay](replay.md) and [differential run](differential.md)
+- [Robustness report](robustness-report.md), [reveal period](reveal-period.md), [mainnet replay](replay.md) and [differential run](differential.md)
 - [Source on GitHub](https://github.com/sontrh/simnet) (Apache-2.0)
 
 Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.

@@ -1,7 +1,7 @@
 name = "weight-copier"
 description = """A validator that measures nothing and sets the chain's latest consensus as its weights, while miner quality \
 drifts from epoch to epoch. It sees the consensus one epoch late, but it is never clipped, while honest validators lose a \
-little to their own measurement noise. Without commit-reveal (which simnet does not model yet) copying pays at least as well \
+little to their own measurement noise. With commit-reveal off, copying pays at least as well \
 as validating. This scenario fails on purpose."""
 epochs = 120
 warmup = 60
