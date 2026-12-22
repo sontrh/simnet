@@ -147,6 +147,17 @@ def burned_register(state: State, origin: str, p: dict) -> list[dict]:
     return [event("SubtensorModule", "NeuronRegistered", netuid=subnet.netuid, uid=uid, hotkey=hotkey)]
 
 
+@handles("SubtensorModule", "register_limit")
+def register_limit(state: State, origin: str, p: dict) -> list[dict]:
+    """`burned_register`, refused when the current price is above the caller's limit."""
+    if int(p["netuid"]) == 0:
+        raise DispatchFailed("RegistrationNotPermittedOnRootSubnet")
+    subnet = subnet_or_fail(state, p["netuid"])
+    if int(subnet.extra["burn"]) > int(p["limit_price"]):
+        raise DispatchFailed("RegistrationPriceLimitExceeded")
+    return burned_register(state, origin, p)
+
+
 @handles("SubtensorModule", "serve_axon")
 def serve_axon(state: State, origin: str, p: dict) -> list[dict]:
     subnet = subnet_or_fail(state, p["netuid"], "MechanismDoesNotExist")

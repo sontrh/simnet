@@ -38,6 +38,18 @@ def test_lifecycle_incentive_follows_weights(simnet_chain, simnet_client):
     assert float(mg.neuron(s.uid(simnet_chain, v)).dividends) == pytest.approx(1.0, abs=1e-4)
 
 
+def test_registration_respects_the_price_limit(simnet_chain, simnet_client):
+    s = build_subnet(simnet_chain, simnet_client, validators=1, miners=1)
+    late = simnet_chain.account("Late", tao=100)
+    price = simnet_chain.state.subnets[s.netuid].extra["burn"]
+    below, enough = (bt.calls.SubtensorModule.register_limit(netuid=s.netuid, hotkey=late.hotkey_ss58, limit_price=limit)
+                     for limit in (price - 1, price))
+    refused = simnet_client.submit_call(below, late)
+    assert not refused.success and refused.error.name == "RegistrationPriceLimitExceeded"
+    assert simnet_client.submit_call(enough, late).success
+    assert s.uid(simnet_chain, late) == 3
+
+
 def test_weights_are_stored_max_upscaled(simnet_chain, simnet_client):
     s = build_subnet(simnet_chain, simnet_client, validators=1, miners=2)
     simnet_chain.advance(100)

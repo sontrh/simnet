@@ -113,11 +113,12 @@ def script(b: Backend) -> Run:
     def execute(label, intent, wallet):
         return step(label, lambda: c.execute(intent, wallet))
 
-    def register(label, account, netuid):
-        # The raw call, unshielded: the SDK's intent requires MEV Shield, which waits on finality the
-        # two-node localnet lags on (as the SDK's own end-to-end tests do).
-        call = bt.calls.SubtensorModule.burned_register(netuid=netuid, hotkey=account.hotkey_ss58)
-        return step(label, lambda: c.submit_call(call, account, shielded=False))
+    def register(label, account, netuid, limit_tao=1_000):
+        # Straight through the seam, unshielded: the SDK insists on MEV Shield for registration, which
+        # waits on finality the two-node localnet lags on.
+        call = c.compose(bt.calls.SubtensorModule.register_limit(
+            netuid=netuid, hotkey=account.hotkey_ss58, limit_price=int(limit_tao * simnet.RAO)))
+        return step(label, lambda: c._call(c._client._substrate.submit(call, account.coldkey)))
 
     def root(label, call):
         return step(label, lambda: c.submit_call(bt.calls.Sudo.sudo(call=c.compose(call)), alice))
@@ -139,6 +140,7 @@ def script(b: Backend) -> Run:
     execute("start call too early", bt.StartCall(netuid=netuid), owner)
     execute("start call by a non-owner", bt.StartCall(netuid=netuid), outsider)
     execute("stake before the subnet starts", bt.AddStake(hotkey_ss58=owner.hotkey_ss58, netuid=netuid, amount_tao=10), validators[0])
+    register("register below the current price", validators[0], netuid, limit_tao=0)
     for account in validators + miners:
         register(f"register {account.name}", account, netuid)
     register("register the same hotkey again", validators[0], netuid)

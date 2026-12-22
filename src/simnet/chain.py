@@ -223,17 +223,23 @@ class Chain:
     async def estimate_fee(self, call, keypair, *, period: Optional[int] = None) -> Balance:
         return Balance.from_rao(0)
 
-    async def estimate_weight(self, call, keypair) -> dict:
+    async def estimate_weight(self, call, keypair, *, period: Optional[int] = None) -> dict:
         return {"ref_time": 0, "proof_size": 0}
 
     async def account_next_index(self, address: str) -> int:
         return sum(1 for x in self.extrinsics if x["signer"] == address)
 
-    async def mev_next_key(self) -> Optional[bytes]:
-        return self._shield_key
+    async def mev_next_key(self) -> Optional[tuple[bytes, int]]:
+        """The Shield key and the block it expires at (exclusive), three blocks on as pallet-shield sets it."""
+        return self._shield_key, self.state.block + 3
 
-    async def sign_extrinsic(self, call, keypair, *, nonce: int, period: int, hashed_generation_offset: int = 0,
-                             hashed_signing_snapshot=None) -> tuple[bytes, str]:
+    async def reserve_nonce_pair(self, address: str) -> int:
+        return await self.account_next_index(address)  # calls run one at a time: nobody can take the pair
+
+    def release_nonce_reservation(self, address: str, first: int, count: int) -> None:
+        pass
+
+    async def sign_extrinsic(self, call, keypair, *, nonce: int, period: int, **signing) -> tuple[bytes, str]:
         digest = hashlib.blake2b(
             repr((call.module, call.function, sorted(call.params.items(), key=str), keypair.ss58_address, nonce)).encode(),
             digest_size=32,
@@ -250,8 +256,8 @@ class Chain:
 
     # Writes -----------------------------------------------------------------------------------
 
-    async def submit(self, call, keypair, *, nonce=None, period=None, hashed_signing_snapshot=None,
-                     wait_for_inclusion: bool = True, wait_for_finalization: bool = True) -> ExtrinsicResult:
+    async def submit(self, call, keypair, *, nonce=None, period=None, wait_for_inclusion: bool = True,
+                     wait_for_finalization: bool = True, **signing) -> ExtrinsicResult:
         return await self._apply(call, keypair.ss58_address)
 
     async def _apply(self, call, signer: str) -> ExtrinsicResult:
