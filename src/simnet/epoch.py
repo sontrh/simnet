@@ -8,7 +8,8 @@ a few hundred UIDs. Steps, in the chain's order:
    neurons get the permits for the next epoch. The owner's hotkey always holds one.
 3. Active stake: stake of permit holders that set weights within `activity_cutoff`, normalised.
    Weights: rows of permitted validators, self-weights removed (except the owner hotkey's), weights
-   set before the miner registered removed, rows normalised.
+   set before the miner registered removed, rows normalised. With commit-reveal, a validator's weights
+   on a miner that registered after its oldest unrevealed commit are removed too.
 4. Consensus per miner: the stake-weighted median (kappa) of the validators' weights.
 5. Clipped weights: each weight capped at its miner's consensus. Validator trust is the clipped row sum.
 6. Rank = stake-weighted clipped weights per miner; incentive is rank normalised.
@@ -32,7 +33,7 @@ stake, and there is no consensus.
 Checked against subtensor's run_epoch.rs and against real mainnet epochs (`simnet replay`,
 docs/replay.md).
 
-Not modelled yet: commit-reveal delays, child keys, root, several mechanisms per subnet.
+Not modelled yet: child keys, root, several mechanisms per subnet.
 """
 
 from __future__ import annotations
@@ -97,6 +98,12 @@ def run(state: State, subnet: Subnet) -> dict:
             permitted.add(owner)
     active_stake = normalise([s if a and i in permitted else 0.0 for i, (s, a) in enumerate(zip(stake, active))])
 
+    committed: dict[str, int] = {}  # hotkey -> block of its oldest commit that is still to be revealed
+    if h["commit_reveal_weights_enabled"]:
+        for c in subnet.timelocked + subnet.hashed:
+            if not subnet.expired(c, subnet.epoch_index):
+                committed[c.hotkey] = min(c.block, committed.get(c.hotkey, c.block))
+
     weights = [[0.0] * n for _ in range(n)]
     for i, row in subnet.weights.items():
         if i not in permitted or i >= n:
@@ -104,7 +111,8 @@ def run(state: State, subnet: Subnet) -> dict:
         for j, w in row.items():
             # self-weights removed, except the owner's hotkey (the "burn" pattern); weights set before
             # the target registered removed
-            if j < n and (j != i or i == owner) and neurons[i].last_update > neurons[j].registered_at:
+            if (j < n and (j != i or i == owner) and neurons[i].last_update > neurons[j].registered_at
+                    and committed.get(neurons[i].hotkey, block) >= neurons[j].registered_at):
                 weights[i][j] = float(w)
         if not null:
             weights[i] = normalise(weights[i])

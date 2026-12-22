@@ -23,7 +23,7 @@ from bittensor.balance import Balance
 from bittensor.result import ExtrinsicResult
 from bittensor.sp_core import Keypair
 
-from . import calls, epoch, reads
+from . import calls, epoch, reads, timelock
 from .errors import DispatchFailed, NotSimulated
 from .state import RAO, State
 
@@ -89,9 +89,13 @@ class Chain:
         self.token_symbols: dict[int, str] = {}
         self.log: Optional[list[str]] = [] if log else None
         self.extrinsics: list[dict] = []  # every applied or refused call, in order
+        # every timelocked commit the chain opened: block, netuid, hotkey, commit_block and error. The real
+        # chain drops a commit it cannot apply without telling anyone; here `error` says why.
+        self.reveals: list[dict] = []
         self._signed: dict[str, tuple[object, str]] = {}  # inner hash -> (call, signer), not yet run
         self._receipts: dict[str, tuple[int, ExtrinsicResult]] = {}  # inner hash -> (block, result)
         self._shield_key = _shield_public_key()
+        timelock.watch()
 
     # simnet API -------------------------------------------------------------------------------
 
@@ -108,15 +112,17 @@ class Chain:
         for _ in range(blocks):
             self.state.block += 1
             for subnet in self.state.subnets.values():
-                tempo = int(subnet.hyper["tempo"])
-                if tempo and self.state.block - subnet.last_step >= tempo + 1:
+                if subnet.epoch_due(self.state.block):
+                    self.reveals += calls.reveal_timelocked(self.state, subnet)
+                    subnet.last_epoch = self.state.block
+                    subnet.epoch_index += 1
                     epoch.run(self.state, subnet)
                     subnet.last_step = self.state.block
 
     def advance_epoch(self, netuid: int) -> None:
         """Advance to just after the subnet's next epoch."""
         subnet = self.state.subnets[netuid]
-        due = subnet.last_step + int(subnet.hyper["tempo"]) + 1
+        due = subnet.last_epoch + int(subnet.hyper["tempo"])
         self.advance(max(1, due - self.state.block))
 
     def _trace(self, line: str) -> None:
@@ -152,7 +158,7 @@ class Chain:
         return BLOCK_TIME
 
     async def spec_version(self, block_hash: Optional[str] = None) -> int:
-        return 497
+        return 601
 
     async def query(self, module: str, storage_function: str, params: Optional[list] = None,
                     block_hash: Optional[str] = None) -> Any:
@@ -263,7 +269,7 @@ class Chain:
     async def _apply(self, call, signer: str) -> ExtrinsicResult:
         module, function, params = call.module, call.function, dict(call.params)
         self._trace(f"submit {module}.{function} by {signer[:8]}")
-        self.state.block += 1  # each extrinsic gets its own block, so receipts are unambiguous
+        self.advance()  # each extrinsic gets its own block, so receipts are unambiguous
         if (module, function) == ("MevShield", "submit_encrypted"):
             return await self._apply_shielded(signer)
         return await self._execute(call, signer)

@@ -29,11 +29,13 @@ import bittensor as bt
 
 import simnet
 from simnet import Account, replay
+from simnet.calls import weights_hash
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STORAGE = bt.storage.SubtensorModule
 START_CALL_DELAY = 100  # blocks; long enough that the early start call is refused even on a fast node
 TEMPO = 20
+CR_TEMPO = 60
 
 
 @dataclass
@@ -172,6 +174,7 @@ def script(b: Backend) -> Run:
     execute("validator 2 sets weights", bt.SetWeights(netuid=netuid, uids=m_uids[:2], weights=[0.6, 0.4]), validators[1])
     for _ in range(3):
         b.epoch(netuid)
+    commit_reveal(b, step, execute, root, netuid, validators[0], owner, m_uids)
 
     mg = c.subnets.metagraph(netuid)
     names = {a.hotkey_ss58: a.name for a in [owner, *validators, *miners]}
@@ -179,6 +182,55 @@ def script(b: Backend) -> Run:
                     "consensus": float(n.consensus), "incentive": float(n.incentive), "dividends": float(n.dividends)}
                    for n in mg]
     return run
+
+
+def commit_reveal(b: Backend, step, execute, root, netuid: int, validator: Account, owner: Account, m_uids: list[int]) -> None:
+    """Commit-reveal by hash, whose timing depends on epochs alone, then one timelocked commit."""
+    c = b.client
+    SM = bt.calls.SubtensorModule
+    values, salt = [65535, 30000, 1], [11, 22, 33]
+
+    def signed(label, call):
+        return step(label, lambda: c.submit_call(call, validator, signer="hotkey"))
+
+    def reveal(label, salt=salt):
+        return signed(label, SM.reveal_weights(netuid=netuid, uids=m_uids, values=values, salt=salt, version_key=0))
+
+    sealed = "0x" + weights_hash(validator.hotkey_ss58, netuid, m_uids, values, salt, 0).hex()
+    commit = bt.CommitWeightHash(netuid=netuid, commit_hash=sealed)
+    execute("commit with commit-reveal off", commit, validator)
+    # a tempo long enough that a few calls fit well inside one epoch
+    root("root: tempo for commit-reveal", bt.calls.AdminUtils.sudo_set_tempo(netuid=netuid, tempo=CR_TEMPO))
+    execute("owner enables commit-reveal", bt.SetHyperparameter(netuid=netuid, name="commit_reveal_weights_enabled", value=True), owner)
+    signed("plain weights with commit-reveal on", SM.set_weights(netuid=netuid, dests=m_uids, weights=values, version_key=0))
+    b.epoch(netuid)
+    reveal("reveal without a commit")
+    execute("commit a hash", commit, validator)
+    reveal("reveal in the epoch of the commit")
+    reveal("reveal with another salt", [1])
+    b.epoch(netuid)
+    reveal("reveal in the next epoch")
+    row = dict(c.query(STORAGE.Weights, [netuid, c.query(STORAGE.Uids, [netuid, validator.hotkey_ss58])]))
+    step("revealed weights are the committed ones", lambda: Same(row == dict(zip(m_uids, values))))
+    execute("commit a hash again", commit, validator)
+    b.epoch(netuid)
+    b.epoch(netuid)
+    reveal("reveal one epoch too late")
+    execute("set weights as a timelocked commit", bt.SetWeights(netuid=netuid, uids=m_uids, weights=[0.5, 0.3, 0.2]), validator)
+    index = lambda: int(c.query(STORAGE.SubnetEpochIndex, [netuid]))
+    last = lambda: int(c.query(STORAGE.LastEpochBlock, [netuid]))
+    before = (index(), last())
+    b.epoch(netuid)
+    step("an epoch is one tempo long", lambda: Same((last() - before[1]) == (index() - before[0]) * CR_TEMPO))
+
+
+@dataclass
+class Same:
+    """A comparison, in the shape `outcome` reads."""
+
+    success: bool
+    message: str = "different"
+    error: None = None
 
 
 def capture_and_replay(endpoint: str, netuid: int, out: pathlib.Path) -> replay.Replay | None:

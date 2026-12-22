@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .state import HYPERPARAMETERS, U16_MAX, State, Subnet
+from .state import COMMIT_REVEAL_VERSION, HYPERPARAMETERS, MAX_UNREVEALED, U16_MAX, State, Subnet
 
 MISSING = object()  # a key the map does not contain (the chain's default applies)
 StorageFn = Callable[[State, tuple], Any]
@@ -70,6 +70,7 @@ for item, name in {
     "ServingRateLimit": "serving_rate_limit",
     "NetworkRegistrationAllowed": "registration_allowed",
     "BondsMovingAverage": "bonds_moving_avg",
+    "RevealPeriodEpochs": "commit_reveal_period",
 }.items():
     per_subnet(S, item, hyper(name))
 
@@ -85,6 +86,11 @@ per_subnet(S, "SubnetOwner", lambda s: s.owner_coldkey)
 per_subnet(S, "SubnetOwnerHotkey", lambda s: s.owner_hotkey)
 per_subnet(S, "NetworksAdded", lambda s: True, default=False)
 per_subnet(S, "LastMechansimStepBlock", lambda s: s.last_step, default=0)
+per_subnet(S, "LastEpochBlock", lambda s: s.last_epoch, default=0)
+per_subnet(S, "SubnetEpochIndex", lambda s: s.epoch_index, default=0)
+per_subnet(S, "PendingEpochAt", lambda s: 0, default=0)  # simnet has no owner-triggered or deferred epochs
+per_subnet(S, "MaxTimelockedCommitsPerHotkey", lambda s: MAX_UNREVEALED, default=MAX_UNREVEALED)
+STORAGE[(S, "CommitRevealWeightsVersion")] = lambda state, params: COMMIT_REVEAL_VERSION
 STORAGE[("Sudo", "Key")] = lambda state, params: state.sudo_key or MISSING
 per_subnet(S, "SubtokenEnabled", lambda s: s.started, default=False)
 per_subnet(S, "SubnetName", lambda s: s.name.encode())
@@ -144,6 +150,32 @@ def weights(state: State, params: tuple):
 def bonds(state: State, params: tuple):
     subnet = state.subnets.get(int(params[0])) if params else None
     return weight_rows(subnet.bonds if subnet else {}, params)
+
+
+@storage(S, "BlocksSinceLastStep")
+def blocks_since_last_step(state: State, params: tuple):
+    since = {n: min(state.block - s.last_epoch, int(s.hyper["tempo"]) + 1) for n, s in sorted(state.subnets.items())}
+    return since.get(int(params[0]), 0) if params else list(since.items())
+
+
+@storage(S, "TimelockedWeightCommits")
+def timelocked_weight_commits(state: State, params: tuple):
+    """Commits by epoch: (hotkey, commit block, ciphertext, drand round)."""
+    subnet = state.subnets.get(int(params[0])) if params else None
+    rows: dict[int, list] = {}
+    for c in subnet.timelocked if subnet else []:
+        rows.setdefault(c.epoch, []).append((c.hotkey, c.block, "0x" + c.sealed.hex(), c.reveal_round))
+    return sorted(rows.items()) if len(params) < 2 else rows.get(int(params[1]), [])
+
+
+@storage(S, "WeightCommits")
+def weight_commits(state: State, params: tuple):
+    """Manual commits by hotkey: (hash, commit epoch, commit block, 0)."""
+    subnet = state.subnets.get(int(params[0])) if params else None
+    rows: dict[str, list] = {}
+    for c in subnet.hashed if subnet else []:
+        rows.setdefault(c.hotkey, []).append(("0x" + c.sealed.hex(), c.epoch, c.block, 0))
+    return sorted(rows.items()) if len(params) < 2 else rows.get(str(params[1]))
 
 
 @storage(S, "Owner")

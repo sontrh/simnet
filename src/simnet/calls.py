@@ -7,12 +7,15 @@ TAO stakes as one alpha; a fixed burn price), the docstring says so.
 
 from __future__ import annotations
 
+import hashlib
 from typing import Callable
 
 from bittensor.intents.hyperparameters import OWNER_HYPERPARAMETERS
+from bittensor.sp_core import ss58_decode
 
+from . import timelock
 from .errors import DispatchFailed, NotSimulated
-from .state import U16_MAX, Axon, Neuron, State, Subnet
+from .state import COMMIT_REVEAL_VERSION, MAX_UNREVEALED, U16_MAX, Axon, Commit, Neuron, State, Subnet
 
 Handler = Callable[[State, str, dict], list[dict]]
 HANDLERS: dict[tuple[str, str], Handler] = {}
@@ -107,6 +110,7 @@ def register_network(state: State, origin: str, p: dict) -> list[dict]:
     state.hotkey_owner[hotkey] = origin
     subnet = Subnet(netuid, owner_hotkey=hotkey, owner_coldkey=origin, registered_at=state.block, name=f"subnet {netuid}")
     subnet.last_step = state.block
+    subnet.last_epoch = state.block - netuid % max(1, int(subnet.hyper["tempo"]))  # the chain staggers subnets
     subnet.hyper["yuma_version"] = 3  # init_new_network turns Yuma 3 on for every new subnet
     subnet.extra["locked"] = state.network_lock_cost
     state.subnets[netuid] = subnet
@@ -218,8 +222,12 @@ def remove_stake(state: State, origin: str, p: dict) -> list[dict]:
 # Weights ----------------------------------------------------------------------------------------
 
 
-def check_weights(state: State, subnet: Subnet, origin: str, dests: list[int], weights: list[int], version_key: int) -> int:
-    """The checks of subtensor's do_set_weights, in its order. Returns the caller's UID."""
+def check_weights(state: State, subnet: Subnet, origin: str, dests: list[int], weights: list[int], version_key: int,
+                  revealed: bool = False) -> int:
+    """The checks of subtensor's do_set_weights, in its order. Returns the caller's UID.
+
+    Revealed weights skip the rate limit, which their commit already passed.
+    """
     if len(dests) != len(weights):
         raise DispatchFailed("WeightVecNotEqualSize")
     uid = subnet.uid_of(origin)
@@ -230,7 +238,7 @@ def check_weights(state: State, subnet: Subnet, origin: str, dests: list[int], w
     neuron = subnet.neurons[uid]
     limit = int(subnet.hyper["weights_rate_limit"])
     # as on chain and in the SDK's preflight: a neuron's LastUpdate starts at its registration block
-    if limit and neuron.last_update > 0 and state.block - neuron.last_update < limit:
+    if not revealed and limit and neuron.last_update > 0 and state.block - neuron.last_update < limit:
         raise DispatchFailed("SettingWeightsTooFast")
     if len(set(dests)) != len(dests):
         raise DispatchFailed("DuplicateUids")
@@ -251,20 +259,164 @@ def check_weights(state: State, subnet: Subnet, origin: str, dests: list[int], w
     return uid
 
 
-@handles("SubtensorModule", "set_weights", "set_mechanism_weights")
-def set_weights(state: State, origin: str, p: dict) -> list[dict]:
+def main_mechanism(state: State, p: dict) -> Subnet:
     subnet = subnet_or_fail(state, p["netuid"], "MechanismDoesNotExist")
     if int(p.get("mecid", 0)) != 0:
         raise NotSimulated("sub-mechanisms (mecid > 0)")
+    return subnet
+
+
+def store_weights(subnet: Subnet, uid: int, dests: list[int], weights: list[int]) -> None:
+    """The pallet max-upscales: the largest supplied weight is stored as u16::MAX."""
+    top = max(weights) if weights else 0
+    subnet.weights[uid] = {d: (w * U16_MAX // top if top else 0) for d, w in zip(dests, weights) if w}
+
+
+@handles("SubtensorModule", "set_weights", "set_mechanism_weights")
+def set_weights(state: State, origin: str, p: dict) -> list[dict]:
+    subnet = main_mechanism(state, p)
     if subnet.hyper["commit_reveal_weights_enabled"]:
         raise DispatchFailed("CommitRevealEnabled")
     dests, weights = [int(d) for d in p["dests"]], [int(w) for w in p["weights"]]
     uid = check_weights(state, subnet, origin, dests, weights, int(p["version_key"]))
-    top = max(weights) if weights else 0
-    # the pallet max-upscales: the largest supplied weight is stored as u16::MAX
-    subnet.weights[uid] = {d: (w * U16_MAX // top if top else 0) for d, w in zip(dests, weights) if w}
+    store_weights(subnet, uid, dests, weights)
     subnet.neurons[uid].last_update = state.block
     return [event("SubtensorModule", "WeightsSet", netuid=subnet.netuid, uid=uid)]
+
+
+# Commit-reveal ----------------------------------------------------------------------------------
+#
+# A commit made in epoch E takes effect in epoch E + commit_reveal_period. A timelocked commit is opened
+# by the chain itself, just before that epoch runs; a hashed one by its validator, during that epoch.
+# Either way the commit, not the reveal, counts as the validator's last update.
+
+
+def current_epoch(state: State, subnet: Subnet) -> int:
+    """The epoch a commit or reveal in this block belongs to: the next one if an epoch is due now."""
+    return subnet.epoch_index + subnet.epoch_due(state.block)
+
+
+def committer(state: State, subnet: Subnet, origin: str, version: int = COMMIT_REVEAL_VERSION) -> Neuron:
+    """The checks common to both kinds of commit, in the chain's order."""
+    uid = subnet.uid_of(origin)
+    null_permit(subnet, uid)
+    if not subnet.hyper["commit_reveal_weights_enabled"]:
+        raise DispatchFailed("CommitRevealDisabled")
+    if version != COMMIT_REVEAL_VERSION:
+        raise DispatchFailed("IncorrectCommitRevealVersion")
+    if uid is None:
+        raise DispatchFailed("HotKeyNotRegisteredInSubNet")
+    neuron = subnet.neurons[uid]
+    if neuron.last_update > 0 and state.block - neuron.last_update < int(subnet.hyper["weights_rate_limit"]):
+        raise DispatchFailed("CommittingWeightsTooFast")
+    return neuron
+
+
+def null_permit(subnet: Subnet, uid: int | None) -> None:
+    """Under Null consensus only the permit holder may commit, reveal or set weights."""
+    if int(subnet.hyper["epoch_consensus"]) != 1:
+        return
+    if uid is None:
+        raise DispatchFailed("HotKeyNotRegisteredInSubNet")
+    if not subnet.neurons[uid].validator_permit:
+        raise DispatchFailed("NeuronNoValidatorPermit")
+
+
+@handles("SubtensorModule", "commit_timelocked_weights", "commit_timelocked_mechanism_weights")
+def commit_timelocked_weights(state: State, origin: str, p: dict) -> list[dict]:
+    subnet = main_mechanism(state, p)
+    neuron = committer(state, subnet, origin, int(p["commit_reveal_version"]))
+    epoch, sealed = current_epoch(state, subnet), bytes(p["commit"])
+    if sum(c.hotkey == origin and c.epoch == epoch for c in subnet.timelocked) >= MAX_UNREVEALED:
+        raise DispatchFailed("TooManyUnrevealedCommits")
+    if timelock.open_commit(sealed) is None:
+        raise NotSimulated("a timelocked commit that the bittensor SDK did not encrypt in this process")
+    subnet.timelocked.append(Commit(origin, state.block, epoch, sealed, int(p["reveal_round"])))
+    neuron.last_update = state.block
+    return [event("SubtensorModule", "TimelockedWeightsCommitted", who=origin, netuid=subnet.netuid,
+                  commit_hash="0x" + hashlib.blake2b(sealed, digest_size=32).hexdigest(), reveal_round=int(p["reveal_round"]))]
+
+
+def reveal_timelocked(state: State, subnet: Subnet) -> list[dict]:
+    """Open the commits whose epoch has come, as the chain does just before it runs that epoch.
+
+    The chain needs the commit's drand round by then; simnet takes it as published. A commit that no
+    longer passes the checks of `set_weights` is dropped and its validator's old weights stay.
+    """
+    epoch = subnet.epoch_index + 1  # the one about to run
+    due = epoch - int(subnet.hyper["commit_reveal_period"])
+    opened = []
+    for commit in [c for c in subnet.timelocked if c.epoch == due]:
+        payload = timelock.open_commit(commit.sealed)
+        error = None
+        if payload is None or payload.hotkey != bytes(ss58_decode(commit.hotkey)):
+            error = "HotkeyMismatch"  # not a dispatch error: the chain only logs it
+        else:
+            uids, values = list(payload.uids), list(payload.values)
+            try:
+                uid = check_weights(state, subnet, commit.hotkey, uids, values, payload.version_key, revealed=True)
+                store_weights(subnet, uid, uids, values)
+            except DispatchFailed as failure:
+                error = failure.name
+        opened.append({"block": state.block, "netuid": subnet.netuid, "hotkey": commit.hotkey,
+                       "commit_block": commit.block, "error": error})
+    subnet.timelocked = [c for c in subnet.timelocked if c.epoch > due]
+    return opened
+
+
+@handles("SubtensorModule", "commit_weights", "commit_mechanism_weights")
+def commit_weights(state: State, origin: str, p: dict) -> list[dict]:
+    subnet = main_mechanism(state, p)
+    neuron = committer(state, subnet, origin)
+    epoch = current_epoch(state, subnet)
+    subnet.hashed = [c for c in subnet.hashed if c.hotkey != origin or not subnet.expired(c, epoch)]
+    if sum(c.hotkey == origin for c in subnet.hashed) >= MAX_UNREVEALED:
+        raise DispatchFailed("TooManyUnrevealedCommits")
+    sealed = p["commit_hash"]
+    sealed = bytes.fromhex(sealed.removeprefix("0x")) if isinstance(sealed, str) else bytes(sealed)
+    subnet.hashed.append(Commit(origin, state.block, epoch, sealed))
+    neuron.last_update = state.block
+    return [event("SubtensorModule", "WeightsCommitted", who=origin, netuid=subnet.netuid, commit_hash="0x" + sealed.hex())]
+
+
+@handles("SubtensorModule", "reveal_weights", "reveal_mechanism_weights")
+def reveal_weights(state: State, origin: str, p: dict) -> list[dict]:
+    subnet = subnet_or_fail(state, p["netuid"])
+    main_mechanism(state, p)
+    null_permit(subnet, subnet.uid_of(origin))
+    if not subnet.hyper["commit_reveal_weights_enabled"]:
+        raise DispatchFailed("CommitRevealDisabled")
+    uids, values = [int(u) for u in p["uids"]], [int(v) for v in p["values"]]
+    sealed = weights_hash(origin, subnet.netuid, uids, values, [int(s) for s in p["salt"]], int(p["version_key"]))
+    epoch = current_epoch(state, subnet)
+    mine = [c for c in subnet.hashed if c.hotkey == origin]
+    live = [c for c in mine if not subnet.expired(c, epoch)]
+    match = next((c for c in live if c.sealed == sealed), None)
+    if match is None:
+        if any(c.sealed == sealed for c in mine):
+            raise DispatchFailed("ExpiredWeightCommit")
+        raise DispatchFailed("InvalidRevealCommitHashNotMatch" if live else "NoWeightsCommitFound")
+    if epoch != match.epoch + int(subnet.hyper["commit_reveal_period"]):
+        raise DispatchFailed("RevealTooEarly")
+    uid = check_weights(state, subnet, origin, uids, values, int(p["version_key"]), revealed=True)
+    store_weights(subnet, uid, uids, values)
+    later = live[live.index(match) + 1:]  # revealing one commit drops the validator's older ones
+    subnet.hashed = [c for c in subnet.hashed if c.hotkey != origin or c in later]
+    return [event("SubtensorModule", "WeightsSet", netuid=subnet.netuid, uid=uid),
+            event("SubtensorModule", "WeightsRevealed", who=origin, netuid=subnet.netuid, commit_hash="0x" + sealed.hex())]
+
+
+def weights_hash(hotkey: str, netuid: int, uids: list[int], values: list[int], salt: list[int], version_key: int) -> bytes:
+    """The hash a manual commit submits: BLAKE2b-256 of the SCALE-encoded weights and salt."""
+    def compact(n: int) -> bytes:
+        return bytes([n << 2]) if n < 64 else (n << 2 | 1).to_bytes(2, "little") if n < 1 << 14 else (n << 2 | 2).to_bytes(4, "little")
+
+    def u16s(items: list[int]) -> bytes:
+        return compact(len(items)) + b"".join(x.to_bytes(2, "little") for x in items)
+
+    data = (bytes(ss58_decode(hotkey)) + netuid.to_bytes(2, "little") + u16s(uids) + u16s(values) + u16s(salt)
+            + version_key.to_bytes(8, "little"))
+    return hashlib.blake2b(data, digest_size=32).digest()
 
 
 # Hyperparameters ---------------------------------------------------------------------------
@@ -290,6 +442,7 @@ ADMIN_SETTERS: dict[str, str] = {
     "max_allowed_uids": "extra:max_uids",
     "min_burn": "min_burn",
     "max_burn": "max_burn",
+    "interval": "commit_reveal_period",  # sudo_set_commit_reveal_weights_interval
 }
 ENABLED_FLAGS = {
     "sudo_set_commit_reveal_weights_enabled": "commit_reveal_weights_enabled",
@@ -335,12 +488,14 @@ def admin(state: State, origin: str, function: str, p: dict) -> list[dict]:
         raise NotSimulated(f"AdminUtils.{function}")
     if target == "tempo" and origin != ROOT and not MIN_TEMPO <= int(value) <= MAX_TEMPO:
         raise DispatchFailed("TempoOutOfBounds")
+    if target == "commit_reveal_period" and not 1 <= int(value) <= 100:
+        raise DispatchFailed("RevealPeriodTooSmall" if int(value) < 1 else "RevealPeriodTooLarge")
     if target.startswith("extra:"):
         subnet.extra[target[6:]] = value
     else:
         subnet.hyper[target] = value
     if target == "tempo":
-        subnet.last_step = state.block
+        subnet.last_epoch = state.block
     return [event("AdminUtils", "HyperparameterSet", netuid=subnet.netuid, name=target)]
 
 

@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 
 RAO = 10**9  # rao per TAO (and per alpha)
 U16_MAX = 65535
+COMMIT_REVEAL_VERSION = 4  # CommitRevealWeightsVersion
+MAX_UNREVEALED = 10  # unrevealed weight commits a hotkey may have
 
 # Hyperparameters of a new simulated subnet, with the type tag the runtime API uses for each.
 # Values are simnet's defaults, chosen to make tests fast and predictable (short tempo, no
@@ -19,7 +21,7 @@ HYPERPARAMETERS: dict[str, tuple[str, object]] = {
     "max_weights_limit": ("U16", U16_MAX),
     "tempo": ("U16", 100),
     "weights_version": ("U64", 0),
-    "weights_rate_limit": ("U64", 100),
+    "weights_rate_limit": ("U64", 50),  # below the tempo, so a validator can set weights every epoch
     "activity_cutoff": ("U64", 5000),
     "activity_cutoff_factor": ("U32", 50000),
     "registration_allowed": ("Bool", True),
@@ -102,6 +104,17 @@ class Neuron:
 
 
 @dataclass
+class Commit:
+    """Weights committed but not yet revealed: a timelocked ciphertext, or the hash of a manual commit."""
+
+    hotkey: str
+    block: int
+    epoch: int
+    sealed: bytes  # the ciphertext, or the 32-byte hash
+    reveal_round: int = 0
+
+
+@dataclass
 class Subnet:
     netuid: int
     owner_hotkey: str
@@ -116,8 +129,19 @@ class Subnet:
     weights: dict[int, dict[int, int]] = field(default_factory=dict)
     # bonds[validator uid] = {miner uid: u16 bond}
     bonds: dict[int, dict[int, int]] = field(default_factory=dict)
-    last_step: int = 0
+    last_step: int = 0  # block of the last epoch that ran
+    last_epoch: int = 0  # the block the epoch schedule counts from; also moved by setting the tempo
+    epoch_index: int = 0  # epochs since the subnet was registered
+    timelocked: list[Commit] = field(default_factory=list)  # opened by the chain in the reveal epoch
+    hashed: list[Commit] = field(default_factory=list)  # revealed by their validator in the reveal epoch
     started: bool = False
+
+    def epoch_due(self, block: int) -> bool:
+        tempo = int(self.hyper["tempo"])
+        return tempo > 0 and block - self.last_epoch >= tempo
+
+    def expired(self, commit: Commit, current_epoch: int) -> bool:
+        return current_epoch > commit.epoch + int(self.hyper["commit_reveal_period"])
 
     def uid_of(self, hotkey: str) -> int | None:
         for n in self.neurons:
