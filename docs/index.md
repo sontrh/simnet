@@ -42,6 +42,12 @@ registration, staking, axons, weights, and the Yuma and Null epochs, with the ch
 ## Start
 
 ```bash
+pip install bittensor-simnet
+```
+
+Or, with the example, the scenarios and the tests:
+
+```bash
 git clone https://github.com/sontrh/simnet && cd simnet
 pip install -e ".[test]"
 pytest -q

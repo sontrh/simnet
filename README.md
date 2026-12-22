@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/sontrh/simnet/actions/workflows/ci.yml"><img src="https://github.com/sontrh/simnet/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
   <a href="https://github.com/sontrh/simnet/actions/workflows/differential.yml"><img src="https://github.com/sontrh/simnet/actions/workflows/differential.yml/badge.svg" alt="differential"></a>
+  <a href="https://pypi.org/project/bittensor-simnet/"><img src="https://img.shields.io/pypi/v/bittensor-simnet" alt="PyPI version"></a>
 </p>
 
 Bittensor 11 removed `MockSubtensor` and tells developers to test against a local node. simnet is a simulated chain that plugs into the SDK's own `substrate=` seam instead: unmodified validator and miner code runs against it in-process, with no node, no Docker and no test TAO.
@@ -17,6 +18,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 
 | | |
 |---|---|
+| Install | `pip install bittensor-simnet` |
 | Works with | bittensor 11.3.11 and newer 11.x, Python 3.10 to 3.13. A nightly job tests the newest SDK release. |
 | Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, commit-reveal, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
 | Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [59 calls](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 601 |
@@ -171,7 +173,7 @@ Both found real mistakes, now fixed and tested. Among them:
 
 ## Try it
 
-Needs git and Python 3.10 or newer.
+To test your own code, `pip install bittensor-simnet` is enough. The example, the scenarios and the tests are in the repository, which needs git and Python 3.10 or newer:
 
 ```sh
 git clone https://github.com/sontrh/simnet && cd simnet
