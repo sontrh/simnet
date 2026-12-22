@@ -1,10 +1,10 @@
 # Differential run: simnet against a real node
 
 The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v497`, through the same bittensor SDK calls
-(2026-11-29, `tools/differential.py`, run in CI on every push).
+(2026-12-22, `tools/differential.py`, run in CI on every push).
 
-- Call outcomes that differ: **0 of 44**
-- The node's last epoch (block 344) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00001, dividends 0.00001)
+- Call outcomes that differ: **0 of 45**
+- The node's last epoch (block 327) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00002, dividends 0.00001)
 
 | step | simnet | node | |
 |---|---|---|---|
@@ -26,6 +26,7 @@ The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v
 | start call too early | StartCallNotReady | StartCallNotReady |  |
 | start call by a non-owner | BadOrigin | BadOrigin |  |
 | stake before the subnet starts | SubtokenDisabled | SubtokenDisabled |  |
+| register below the current price | RegistrationPriceLimitExceeded | RegistrationPriceLimitExceeded |  |
 | register DiffValidator1 | ok | ok |  |
 | register DiffValidator2 | ok | ok |  |
 | register DiffMiner1 | ok | ok |  |
@@ -59,8 +60,8 @@ through the subnet's pool, so values may differ while the pattern should not):
 | UID | who | permit (simnet / node) | incentive | dividends |
 |---:|---|---|---|---|
 | 0 | DiffOwner | True / True | 0.0000 / 0.0000 | 0.0000 / 0.0000 |
-| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7736 / 0.8582 |
-| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2264 / 0.1418 |
+| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7736 / 0.8579 |
+| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2264 / 0.1421 |
 | 3 | DiffMiner1 | True / True | 0.5302 / 0.5196 | 0.0000 / 0.0000 |
-| 4 | DiffMiner2 | True / True | 0.3181 / 0.3117 | 0.0000 / 0.0000 |
-| 5 | DiffMiner3 | True / True | 0.1518 / 0.1687 | 0.0000 / 0.0000 |
+| 4 | DiffMiner2 | True / True | 0.3181 / 0.3118 | 0.0000 / 0.0000 |
+| 5 | DiffMiner3 | True / True | 0.1518 / 0.1686 | 0.0000 / 0.0000 |

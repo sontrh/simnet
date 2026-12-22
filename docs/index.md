@@ -2,6 +2,8 @@
 title: simnet
 ---
 
+<img src="logo.png" alt="simnet logo: a small chain of blocks inside a laboratory flask" width="140">
+
 # simnet
 
 A simulated Bittensor chain for testing subnet code written against SDK v11: in-process, in seconds,

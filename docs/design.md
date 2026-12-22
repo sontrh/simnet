@@ -3,7 +3,7 @@
 A simulated Bittensor chain for testing subnet code written against SDK v11, in-process, in milliseconds,
 with no node, no Docker and no test TAO.
 
-Track: **Bittensor Developer Tools & Infrastructure**. Status, 2026-11-29: the integration seam is proven
+Track: **Bittensor Developer Tools & Infrastructure**. Status, 2026-12-22: the integration seam is proven
 (see [Bittensor integration](#bittensor-integration)) and the core simulator runs a whole subnet lifecycle
 through the unmodified SDK, with adversarial scenarios, a CLI and a [robustness report](robustness-report.md),
 and its epoch matches 107 real mainnet epochs to the chain's rounding ([replay](replay.md)). A
@@ -112,8 +112,8 @@ def test_validator_sets_weights(simnet):
     incentive and dividends with what the chain wrote at the next epoch, and publish the error.
   - *Differential run.* The same scripted subnet runs against simnet and against the official
     localnet image in GitHub Actions; call outcomes are diffed and the node's epoch is replayed through
-    simnet on every push. (Done: 44 of 44 outcomes match.)
-- **Packaging:** Python 3.10+, `bittensor>=11.3,<12`, pytest, no other runtime dependencies. Runs on
+    simnet on every push. (Done: 45 of 45 outcomes match.)
+- **Packaging:** Python 3.10+, `bittensor>=11.3.11,<12`, pytest, no other runtime dependencies. Runs on
   ARM64 (it is developed on an Orange Pi 5).
 
 ## Bittensor integration
@@ -156,6 +156,6 @@ def test_validator_sets_weights(simnet):
 
 | Risk | Plan |
 |---|---|
-| `Substrate` is defined in a private module and the SDK releases often. | Pin `bittensor>=11.3,<12`; a nightly job runs the suite against the newest release; the shape contract tests report drift by name. |
+| `Substrate` is defined in a private module and the SDK releases often. | Pin `bittensor>=11.3.11,<12`; a nightly job runs the suite against the newest release; the shape contract tests report drift by name. (It happened on 2026-12-11: registration moved to `register_limit` and Shield keys gained an expiry. simnet follows both.) |
 | The engine does not match the chain exactly (bond rounding, liquid alpha). | Publish the measured replay error. (Done: within two u16 steps on 107 mainnet epochs, liquid alpha included.) |
 | Scope creep. | One subnet lifecycle and one validator loop, done well, before anything else. Unsupported calls fail with `NotSimulated`. |
