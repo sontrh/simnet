@@ -23,7 +23,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 | Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, commit-reveal, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
 | Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [59 calls](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 601 |
 | Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](https://github.com/sontrh/simnet/blob/main/docs/design.md) |
-| Demo video | [youtu.be/qxz8gnk4KXs](https://youtu.be/qxz8gnk4KXs) (2:39) |
+| Demo video | [youtu.be/Ks5EjtzxVeM](https://youtu.be/Ks5EjtzxVeM) (3:13) |
 
 ## Contents
 
