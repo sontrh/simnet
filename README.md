@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/logo.png" alt="simnet logo: a small chain of blocks inside a laboratory flask" width="180">
+  <img src="docs/logo.png" alt="simnet logo: a terminal prompt above the name simnet" width="180">
 </p>
 
 <h1 align="center">simnet</h1>
 
-<p align="center"><strong>A Bittensor chain in a flask: test your subnet before mainnet does.</strong></p>
+<p align="center"><strong>Test your subnet before mainnet does.</strong></p>
 
 <p align="center">
   <a href="https://github.com/sontrh/simnet/actions/workflows/ci.yml"><img src="https://github.com/sontrh/simnet/actions/workflows/ci.yml/badge.svg" alt="ci"></a>

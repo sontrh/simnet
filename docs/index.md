@@ -2,7 +2,7 @@
 title: simnet
 ---
 
-<img src="logo.png" alt="simnet logo: a small chain of blocks inside a laboratory flask" width="140">
+<img src="logo.png" alt="simnet logo: a terminal prompt above the name simnet" width="140">
 
 # simnet
 
