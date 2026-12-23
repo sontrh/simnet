@@ -6,9 +6,9 @@ signature. So simnet watches the SDK's own encryption call: the SDK still encryp
 the real ciphertext, and simnet remembers what went into each one, to open it when the chain would.
 Nothing is changed in what the SDK computes or returns.
 
-When that is depends on the round. The SDK predicts the reveal epoch's block and then aims three blocks
-past it (`SECURITY_BLOCK_OFFSET` in bittensor-core), so that the round is on the chain by then. The weights
-are therefore stored just after that epoch is computed, and count from the next one.
+When that is depends on the round. The SDK predicts the block at which the reveal epoch starts and aims
+three blocks past it (`SECURITY_BLOCK_OFFSET` in bittensor-core). The chain computes the epoch in that
+starting block, so the weights are stored just after it and count from the next one.
 """
 
 from __future__ import annotations

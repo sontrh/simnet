@@ -1,4 +1,4 @@
-"""When does mainnet open timelocked weights: in the epoch block, in time to count, or after it?
+"""When does mainnet open timelocked weights: in the block that computes the epoch, or after it?
 
     python tools/reveal_timing.py [--blocks 361] [--save rows.json] [--report reveal-timing.md]
     python tools/reveal_timing.py --rows rows.json [more.json ...] --report reveal-timing.md
@@ -52,11 +52,11 @@ def report(runs: list[dict]) -> str:
     ranges = " and ".join(f"{run['first']:,} to {run['last']:,}" for run in runs)
     if not rows:
         raise SystemExit("no timelocked weights were opened in these blocks: follow more of them")
-    late = [r for r in rows if r[3] > 0]
+    later = [r for r in rows if r[3] > 0]
     validators = defaultdict(set)
     for _, n, who, after in rows:
         validators[(n % MECHANISMS, who)].add(after > 0)
-    kinds = Counter("both" if len(v) == 2 else "late" if True in v else "in time" for v in validators.values())
+    kinds = Counter("both" if len(v) == 2 else "after" if True in v else "in the block" for v in validators.values())
     offsets = Counter(r[3] for r in rows)
     lines = [
         "# When mainnet opens timelocked weights", "",
@@ -67,19 +67,23 @@ def report(runs: list[dict]) -> str:
         f"| Blocks | {sum(run['last'] - run['first'] + 1 for run in runs):,} |",
         f"| Commits opened | {len(rows):,} |",
         f"| Subnets | {len({n % MECHANISMS for _, n, _, _ in rows})} |",
-        f"| Opened in the epoch block, before the epoch is computed | {len(rows) - len(late):,} ({1 - len(late) / len(rows):.0%}) |",
-        f"| Opened after it, so they count one epoch later | **{len(late):,} ({len(late) / len(rows):.0%})** |",
-        f"| Validators (one per subnet) always in time / always late / both | {kinds['in time']} / {kinds['late']} / {kinds['both']} |",
+        f"| Opened in the epoch block, before the epoch is computed | {len(rows) - len(later):,} ({1 - len(later) / len(rows):.0%}) |",
+        f"| Opened after it, so they count one tempo later | **{len(later):,} ({len(later) / len(rows):.0%})** |",
+        f"| Validators (one per subnet): always in that block / always after it / both | {kinds['in the block']} / {kinds['after']} / {kinds['both']} |",
         "", "| Blocks after the epoch | Commits |", "|---:|---:|"]
     lines += [f"| {k} | {v:,} |" for k, v in sorted(offsets.items()) if k <= 10]
     if rest := sum(v for k, v in offsets.items() if k > 10):
         lines.append(f"| more than 10 | {rest:,} |")
     lines += [
-        "", "Why: the SDK encrypts weights to a drand round. It predicts the block of the reveal epoch and aims three blocks",
-        "past it, so that the round is on the chain by then (`SECURITY_BLOCK_OFFSET` in the SDK's `bittensor-core`). The",
-        "chain opens commits first and computes the epoch second, in the same block, then tries the sealed ones again at",
-        "every block. A commit aimed three blocks past the epoch is therefore opened just after the epoch that was meant to",
-        "use it. It counts in the next one, a full tempo later: 72 minutes at the default tempo of 360.", "",
+        "", "Why: the SDK encrypts weights to a drand round. It predicts the block at which the reveal epoch starts and aims",
+        "three blocks past it (`SECURITY_BLOCK_OFFSET` in the SDK's `bittensor-core`). In that starting block the chain first",
+        "opens the commits whose round it has, then computes the epoch; after it, it tries the sealed ones at every block. So",
+        "weights aimed three blocks past are opened just after a computation and count in the next one, a full tempo later: 72",
+        "minutes at the default tempo of 360. A commit whose round is out earlier is opened in the block itself, and counts there.", "",
+        "The offset is deliberate: it has been in the SDK's code since August 2025. Before configurable tempos (subtensor pull",
+        "request 2638, June 2026) an epoch was computed in its last block, so weights opened at its start were used at its end.",
+        "Now it is computed in its first block. The wait is the same as it was; the two ways to be opened are now one",
+        "computation apart.", "",
         "simnet reads the round the SDK chose and does the same."]
     return "\n".join(lines) + "\n"
 

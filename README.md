@@ -146,7 +146,7 @@ What the shipped scenarios show ([full report](https://github.com/sontrh/simnet/
 | 3 epochs | -0.6% | -1.2% |
 | 5 epochs | -1.2% | -2.1% |
 
-**Most sealed weights miss the epoch they were meant for.** The SDK aims a commit's drand round three blocks past the reveal epoch, so the chain opens it just after that epoch is computed, and it counts one tempo later. On mainnet that happened to [300 of 440 commits](https://github.com/sontrh/simnet/blob/main/docs/reveal-timing.md) on 55 subnets. simnet does the same.
+**The reveal period is not the whole wait.** The SDK aims a commit's drand round three blocks past the start of the reveal epoch, when that block's results are already computed, so the weights count one tempo later. On mainnet [300 of 440 commits](https://github.com/sontrh/simnet/blob/main/docs/reveal-timing.md) on 55 subnets opened that way; the others were open by then and counted a tempo sooner. simnet follows the round each commit carries.
 
 **A policy can be your own validator code.** Write `policy = "mypackage.weights:set_weights"`: a function that takes a `simnet.scenarios.View` (epoch, uid, the SDK client, this epoch's miner scores) and returns `{uid: weight}`.
 
@@ -168,7 +168,7 @@ These checks, and watching mainnet, found real mistakes, now fixed and tested. A
 
 - a subnet owner's hotkey may weight itself, and always holds a validator permit;
 - under Null consensus every staker earns dividends by stake;
-- timelocked weights open a few blocks after the reveal epoch, not in time for it;
+- timelocked weights open a few blocks after the reveal epoch starts, and count one tempo later;
 - every new subnet starts on Yuma 3;
 - an epoch comes every `tempo` blocks, not `tempo + 1`;
 - a start call from someone who is not the owner is `BadOrigin`, and an early one `StartCallNotReady`.
