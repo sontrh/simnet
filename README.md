@@ -23,7 +23,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 | Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, commit-reveal, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
 | Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [59 calls](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 601 |
 | Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](https://github.com/sontrh/simnet/blob/main/docs/design.md) |
-| Demo video | [youtu.be/Ks5EjtzxVeM](https://youtu.be/Ks5EjtzxVeM) (3:13) |
+| Demo video | [youtu.be/seG5wbbsNy0](https://youtu.be/seG5wbbsNy0) (3:22) |
 
 ## Contents
 
@@ -198,7 +198,7 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 
 ## Tests
 
-- **Unit and replay** (`pytest`): 171 tests, 107 of them mainnet epochs. No network; about 20 seconds on an Orange Pi 5.
+- **Unit and replay** (`pytest`): 171 tests, 107 of them mainnet epochs. No network; under 10 seconds in CI, about 30 on a busy Orange Pi 5.
 - **Shapes**: the keys and types of the rendered metagraph, neurons and hyperparameters are compared with captures from mainnet.
 - **Scenarios**: CI runs all eight, and requires the five that should pass to pass.
 - **Differential**: the run against a real node, on every push and once a week.
