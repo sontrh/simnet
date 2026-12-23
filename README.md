@@ -21,7 +21,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 | Install | `pip install bittensor-simnet` |
 | Works with | bittensor 11.3.11 and newer 11.x, Python 3.10 to 3.13. A nightly job tests the newest SDK release. |
 | Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, commit-reveal, commitments, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
-| Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [72 calls and checks](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 601 |
+| Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [72 calls and checks](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 602 |
 | Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](https://github.com/sontrh/simnet/blob/main/docs/design.md) |
 | Demo video | [youtu.be/seG5wbbsNy0](https://youtu.be/seG5wbbsNy0) (3:22) |
 
@@ -163,7 +163,7 @@ A simulator is worth as much as its distance from the real thing, so that distan
 | Compared | consensus, incentive and dividends of every neuron |
 | Largest error | two u16 steps (0.00003), which is the chain's own rounding |
 
-**The same script on a real node.** `tools/differential.py` runs one scripted subnet on simnet and on the official localnet image (`ghcr.io/raofoundation/subtensor-localnet:v601`, the runtime mainnet runs): 72 steps, 26 of which must be refused (wrong origin, too early, out of bounds, already done). CI repeats it on every push. All 72 outcomes match, and the node's last epoch replays to within one u16 step ([report](https://github.com/sontrh/simnet/blob/main/docs/differential.md)).
+**The same script on a real node.** `tools/differential.py` runs one scripted subnet on simnet and on the official localnet image (`ghcr.io/raofoundation/subtensor-localnet:v602`, the runtime mainnet runs): 72 steps, 26 of which must be refused (wrong origin, too early, out of bounds, already done). CI repeats it on every push. All 72 outcomes match, and the node's last epoch replays to within one u16 step ([report](https://github.com/sontrh/simnet/blob/main/docs/differential.md)).
 
 These checks, and watching mainnet, found real mistakes, now fixed and tested. Among them:
 
@@ -193,7 +193,7 @@ simnet replay tests/fixtures/epochs --report replay.md   # the captured epochs, 
 python tools/capture_epochs.py --count 10                # capture new ones from mainnet, read-only
 python tools/reveal_timing.py                            # follow mainnet for an epoch: when do sealed weights open?
 
-docker run -d -p 9944:9944 ghcr.io/raofoundation/subtensor-localnet:v601
+docker run -d -p 9944:9944 ghcr.io/raofoundation/subtensor-localnet:v602
 python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 ```
 

@@ -1,10 +1,10 @@
 # Differential run: simnet against a real node
 
-The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v601`, through the same bittensor SDK calls
+The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v602`, through the same bittensor SDK calls
 (2026-12-23, `tools/differential.py`, run in CI on every push).
 
 - Call outcomes that differ: **0 of 72**
-- The node's last epoch (block 681) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00001, dividends 0.00001)
+- The node's last epoch (block 687) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00001, dividends 0.00001)
 
 | step | simnet | node | |
 |---|---|---|---|
@@ -87,8 +87,8 @@ through the subnet's pool, so values may differ while the pattern should not):
 | UID | who | permit (simnet / node) | incentive | dividends |
 |---:|---|---|---|---|
 | 0 | DiffOwner | True / True | 0.0000 / 0.0000 | 0.0000 / 0.0000 |
-| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7301 / 0.8652 |
-| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2699 / 0.1348 |
-| 3 | DiffMiner1 | True / True | 0.6782 / 0.5191 | 0.0000 / 0.0000 |
-| 4 | DiffMiner2 | True / True | 0.3218 / 0.3114 | 0.0000 / 0.0000 |
-| 5 | DiffMiner3 | True / True | 0.0000 / 0.1695 | 0.0000 / 0.0000 |
+| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7301 / 0.8771 |
+| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2699 / 0.1229 |
+| 3 | DiffMiner1 | True / True | 0.6782 / 0.5175 | 0.0000 / 0.0000 |
+| 4 | DiffMiner2 | True / True | 0.3218 / 0.3105 | 0.0000 / 0.0000 |
+| 5 | DiffMiner3 | True / True | 0.0000 / 0.1720 | 0.0000 / 0.0000 |
