@@ -10,7 +10,7 @@ on:
     - cron: "41 4 * * 1"  # weekly
 
 env:
-  IMAGE: ghcr.io/raofoundation/subtensor-localnet:v601
+  IMAGE: ghcr.io/raofoundation/subtensor-localnet:v602
 
 jobs:
   localnet:

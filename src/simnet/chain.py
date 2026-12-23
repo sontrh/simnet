@@ -161,7 +161,7 @@ class Chain:
         return BLOCK_TIME
 
     async def spec_version(self, block_hash: Optional[str] = None) -> int:
-        return 601
+        return 602
 
     async def query(self, module: str, storage_function: str, params: Optional[list] = None,
                     block_hash: Optional[str] = None) -> Any:
