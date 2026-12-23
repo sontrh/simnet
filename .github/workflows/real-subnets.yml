@@ -1,0 +1,25 @@
+name: real subnets
+
+# Three mainnet subnets' own chain code, fetched at fixed commits, run on simnet. See tools/real_subnets.py.
+
+on:
+  push:
+  schedule:
+    - cron: "11 5 * * 1"  # weekly
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[test]"
+      - run: python tools/real_subnets.py

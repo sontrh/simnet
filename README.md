@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/sontrh/simnet/actions/workflows/ci.yml"><img src="https://github.com/sontrh/simnet/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
   <a href="https://github.com/sontrh/simnet/actions/workflows/differential.yml"><img src="https://github.com/sontrh/simnet/actions/workflows/differential.yml/badge.svg" alt="differential"></a>
+  <a href="https://github.com/sontrh/simnet/actions/workflows/real-subnets.yml"><img src="https://github.com/sontrh/simnet/actions/workflows/real-subnets.yml/badge.svg" alt="real subnets"></a>
   <a href="https://pypi.org/project/bittensor-simnet/"><img src="https://img.shields.io/pypi/v/bittensor-simnet" alt="PyPI version"></a>
 </p>
 
@@ -22,6 +23,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 | Works with | bittensor 11.3.11 and newer 11.x, Python 3.10 to 3.13. A nightly job tests the newest SDK release. |
 | Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, commit-reveal, commitments, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
 | Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [72 calls and checks](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 602 |
+| Tried on | the chain code of [three mainnet subnets](#on-real-subnets-code), as they publish it |
 | Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](https://github.com/sontrh/simnet/blob/main/docs/design.md) |
 | Demo video | [youtu.be/seG5wbbsNy0](https://youtu.be/seG5wbbsNy0) (3:22) |
 
@@ -30,6 +32,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 - [The problem](#the-problem)
 - [How it works](#how-it-works)
 - [Test your own code](#test-your-own-code)
+- [On real subnets' code](#on-real-subnets-code)
 - [Attack your incentive mechanism](#attack-your-incentive-mechanism)
 - [How close it is to the real chain](#how-close-it-is-to-the-real-chain)
 - [Try it](#try-it)
@@ -116,6 +119,18 @@ chain = simnet.Chain()
 client = bt.Subtensor(network=simnet.NETWORK, substrate=chain)
 ```
 
+## On real subnets' code
+
+The chain code of three mainnet subnets runs on simnet with no change. CI fetches it at a fixed commit and repeats this on every push ([tests](https://github.com/sontrh/simnet/tree/main/examples/real_subnets)):
+
+| Subnet | Their code | What runs on simnet |
+|---|---|---|
+| 42, CADmind | [`cadmind_einstein/chain.py`](https://github.com/cadmindai/cadmind-einstein/blob/815fa5021406740d672a5cec5f247f1d0076e4e9/cadmind_einstein/chain.py) | reading the metagraph, stake dominance, hourly weights, the report's hash as a commitment |
+| 78, Sentinel | [`sentinel/chain.py`](https://github.com/Ayoshiss/sentinel-subnet/blob/3adcda8a6c47e3bc07e3962b5535f2d37c4db88a/sentinel/chain.py) | publishing an axon, finding miners, permits, reading its manifest, all on the async client |
+| 142, RADiant | [`chain/weights.py`](https://github.com/RADiant-subnet/RADiant-subnet/blob/4ec01ceb84bda9cf2780f3c029aa22e7590a44d7/chain/weights.py) | weights through commit-reveal, until the miners are paid |
+
+The tests are ours and the code is theirs; the teams have not endorsed simnet.
+
 ## Attack your incentive mechanism
 
 A scenario is a TOML file of validator and miner groups. Validators have a stake and a policy that turns their measurement of the miners into weights; miners have a true quality. Every action goes through the SDK.
@@ -192,6 +207,7 @@ To repeat the measurements above:
 simnet replay tests/fixtures/epochs --report replay.md   # the captured epochs, offline
 python tools/capture_epochs.py --count 10                # capture new ones from mainnet, read-only
 python tools/reveal_timing.py                            # follow mainnet for an epoch: when do sealed weights open?
+python tools/real_subnets.py                             # fetches and runs the three subnets' code: read it first
 
 docker run -d -p 9944:9944 ghcr.io/raofoundation/subtensor-localnet:v602
 python tools/differential.py ws://127.0.0.1:9944 --report differential.md
@@ -203,6 +219,7 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 - **Shapes**: the keys and types of the rendered metagraph, neurons and hyperparameters are compared with captures from mainnet.
 - **Scenarios**: CI runs all eight, and requires the five that should pass to pass.
 - **Differential**: the run against a real node, on every push and once a week.
+- **Real subnets**: the three subnets' code, on every push and once a week.
 - **Nightly**: the suite against the newest bittensor release, because the seam belongs to the SDK and can move. It did in December 2026: registration changed to `register_limit` and Shield keys gained an expiry. simnet follows both.
 
 ## Limits
@@ -219,8 +236,8 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 ```
 src/simnet/        the chain: state, reads, calls, epochs; scenarios, reports, CLI, pytest plugin
 scenarios/         eight adversarial scenarios (TOML)
-examples/          a subnet's whole life through the SDK
-tools/             capture mainnet epochs, run the differential against a node, sweep the reveal period
+examples/          a subnet's whole life through the SDK; tests of three real subnets' code
+tools/             capture mainnet epochs, run the differential against a node, sweep the reveal period, run real subnets' code
 tests/             unit tests, mainnet shapes and 107 captured epochs
 docs/              design notes, replay table, differential, robustness and reveal-period reports
 ```
