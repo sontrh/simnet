@@ -3,8 +3,8 @@
     python tools/differential.py [ws://127.0.0.1:9944] [--report differential.md]
 
 The script registers and starts a subnet, registers validators and miners, stakes, serves, sets
-weights and runs epochs, with calls the chain should refuse mixed in (wrong origin, too early,
-out of bounds, already done). Each call's outcome, "ok" or the chain's error name, is recorded on
+weights, runs epochs and publishes commitments, with calls the chain should refuse mixed in (wrong origin,
+too early, out of bounds, already done). Each call's outcome, "ok" or the chain's error name, is recorded on
 both chains and compared. Then the node's last epoch is captured (tools/capture_epochs.py) and
 replayed through simnet's epoch, which must match to within two u16 steps.
 
@@ -181,6 +181,7 @@ def script(b: Backend) -> Run:
     run.neurons = [{"uid": n.uid, "who": names.get(n.hotkey, n.hotkey), "permit": bool(n.validator_permit),
                     "consensus": float(n.consensus), "incentive": float(n.incentive), "dividends": float(n.dividends)}
                    for n in mg]
+    commitments(b, step, netuid, miners[0], miners[1], outsider)
     return run
 
 
@@ -222,6 +223,38 @@ def commit_reveal(b: Backend, step, execute, root, netuid: int, validator: Accou
     before = (index(), last())
     b.epoch(netuid)
     step("an epoch is one tempo long", lambda: Same((last() - before[1]) == (index() - before[0]) * CR_TEMPO))
+
+
+def commitments(b: Backend, step, netuid: int, miner: Account, other: Account, outsider: Account) -> None:
+    """What hotkeys publish on a subnet."""
+    c = b.client
+
+    def publish(label, who, *fields, on=netuid):
+        return step(label, lambda: c.submit_call(bt.calls.Commitments.set_commitment(on, {"fields": list(fields)}), who, signer="hotkey"))
+
+    def stored(who):
+        return c.query(bt.storage.Commitments.CommitmentOf, [netuid, who.hotkey_ss58])
+
+    publish("publish two text fields", miner, {"Raw5": b"hello"}, {"Raw6": b" world"})
+    step("they are stored as sent", lambda: Same(
+        {k: v for k, v in stored(miner).items() if k != "block"}
+        == {"deposit": 0, "info": {"fields": [{"Raw5": "0x" + b"hello".hex()}, {"Raw6": "0x" + b" world".hex()}]}}))
+    digest = "0x" + "ab" * 32
+    publish("publish a SHA-256 in their place", miner, {"Sha256": digest})
+    step("only the SHA-256 is stored", lambda: Same(stored(miner)["info"]["fields"] == [{"Sha256": digest}]))
+    publish("unregistered hotkey publishes", outsider, {"Raw1": b"x"})
+    publish("publish on a subnet that does not exist", miner, {"Raw1": b"x"}, on=999)
+    publish("publish a field only the chain may write", miner, {"TimelockRevealFailed": {"encrypted": b"x", "reveal_round": 1}})
+    big = [{"BigRaw": b"x" * 512}] * 3
+    b.epoch(netuid)  # the space limit is per epoch: start at the beginning of one
+    publish("publish 1,536 bytes", other, *big)
+    step("they read back as text", lambda: Same(stored(other)["info"]["fields"] == [{"BigRaw": "x" * 512}] * 3))
+    publish("publish 1,536 bytes again", other, *big)
+    publish("publish past 3,100 bytes in one epoch", other, {"Raw1": b"x"})
+    sealed = bt.timelock.encrypt("later", "1h")
+    publish("publish a timelocked field", miner, {"TimelockEncrypted": {"encrypted": sealed.encrypted, "reveal_round": sealed.reveal_round}})
+    step("it is stored sealed", lambda: Same(stored(miner)["info"]["fields"] == [
+        {"TimelockEncrypted": {"encrypted": "0x" + sealed.encrypted.hex(), "reveal_round": sealed.reveal_round}}]))
 
 
 @dataclass

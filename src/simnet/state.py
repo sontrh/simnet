@@ -134,6 +134,9 @@ class Subnet:
     epoch_index: int = 0  # epochs since the subnet was registered
     timelocked: list[Commit] = field(default_factory=list)  # opened by the chain in the reveal epoch
     hashed: list[Commit] = field(default_factory=list)  # revealed by their validator in the reveal epoch
+    commitments: dict[str, object] = field(default_factory=dict)  # hotkey -> commitments.Commitment
+    revealed_commitments: dict[str, list[tuple[bytes, int]]] = field(default_factory=dict)  # hotkey -> (plaintext, block)
+    commitment_space: dict[str, tuple[int, int]] = field(default_factory=dict)  # hotkey -> (epoch, bytes used in it)
     started: bool = False
 
     def epoch_due(self, block: int) -> bool:

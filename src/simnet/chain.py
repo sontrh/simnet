@@ -23,7 +23,7 @@ from bittensor.balance import Balance
 from bittensor.result import ExtrinsicResult
 from bittensor.sp_core import Keypair
 
-from . import calls, epoch, reads, timelock
+from . import calls, commitments, epoch, reads, timelock
 from .errors import DispatchFailed, NotSimulated
 from .state import RAO, State
 
@@ -112,6 +112,8 @@ class Chain:
         for _ in range(blocks):
             self.state.block += 1
             for subnet in self.state.subnets.values():
+                if subnet.commitments:
+                    commitments.reveal(self.state, subnet)
                 if subnet.timelocked:
                     self.reveals += calls.reveal_timelocked(self.state, subnet)
                 if subnet.epoch_due(self.state.block):
@@ -200,6 +202,7 @@ class Chain:
         constants = {
             ("SubtensorModule", "InitialStartCallDelay"): self.state.start_call_delay,
             ("Balances", "ExistentialDeposit"): 500,
+            ("Commitments", "MaxFields"): commitments.MAX_FIELDS,
         }
         if (module, name) not in constants:
             raise NotSimulated(f"the constant {module}.{name}")

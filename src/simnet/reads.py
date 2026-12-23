@@ -239,10 +239,6 @@ def stake_locks(state: State, params: tuple):
     return [] if len(params) < 2 else None  # simnet has no stake locks
 
 
-for item in ("CommitmentOf", "RevealedCommitments"):
-    STORAGE[("Commitments", item)] = lambda state, params: [] if len(params) < 2 else None
-
-
 # Runtime APIs -----------------------------------------------------------------------------------
 
 

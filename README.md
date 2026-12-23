@@ -74,6 +74,7 @@ The SDK keeps doing its own work: building calls, preflight checks, weight norma
 | Stake and balances | transfer, add stake, remove stake |
 | Weights | set weights, with the version, rate limit, permit and length checks |
 | Commit-reveal | timelocked commits, which `SetWeights` makes by itself when a subnet asks for them; manual commits by hash, and their reveal |
+| Commitments | publish up to three fields on a subnet, plain or timelocked, within the space limit; timelocked ones open by themselves |
 | Epochs | Yuma 2, Yuma 3, liquid alpha, Null; consensus, incentive, dividends, bonds, validator permits |
 
 Rules worth knowing:
@@ -198,7 +199,7 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 
 ## Tests
 
-- **Unit and replay** (`pytest`): 171 tests, 107 of them mainnet epochs. No network; under 10 seconds in CI, about 30 on a busy Orange Pi 5.
+- **Unit and replay** (`pytest`): 184 tests, 107 of them mainnet epochs. No network; under 10 seconds in CI, about 30 on a busy Orange Pi 5.
 - **Shapes**: the keys and types of the rendered metagraph, neurons and hyperparameters are compared with captures from mainnet.
 - **Scenarios**: CI runs all eight, and requires the five that should pass to pass.
 - **Differential**: the run against a real node, on every push and once a week.
@@ -207,10 +208,10 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 ## Limits
 
 - **Commit-reveal is off on a new subnet**, to keep tests simple; on the chain it starts on.
-- **Drand is taken as punctual.** simnet opens a commit at the block its round is due; on the chain the round arrives two or three blocks later.
+- **Drand is taken as punctual.** simnet opens a commit at the block its round is due; on the chain the round arrives two or three blocks later. It can only open what the SDK sealed in the same process.
 - **No stake pool pricing.** One TAO stakes as one alpha, so stake values differ from the chain's while the pattern of who is paid does not.
 - **Registration price is fixed.** It does not rise and fall with demand.
-- **No child keys, root network, sub-mechanisms, EVM, proxies or multisig.** Asking for them raises `NotSimulated`.
+- **No child keys, root network, sub-mechanisms, paid commitment channels, EVM, proxies or multisig.** Asking for them raises `NotSimulated`.
 - **It is a model, not the runtime.** Finish on testnet or a local node. simnet makes that the last step instead of every step.
 
 ## Layout

@@ -19,6 +19,8 @@ from .state import COMMIT_REVEAL_VERSION, MAX_UNREVEALED, U16_MAX, Axon, Commit,
 
 Handler = Callable[[State, str, dict], list[dict]]
 HANDLERS: dict[tuple[str, str], Handler] = {}
+# (module, function) -> the reason a call cannot succeed, or None: checks the runtime makes before the block
+FAULTS: dict[tuple[str, str], Callable[[State, str, dict], "str | None"]] = {}
 
 
 def handles(module: str, *functions: str):
@@ -87,6 +89,8 @@ def append_neuron(state: State, subnet: Subnet, hotkey: str, coldkey: str) -> in
     pruned = min(candidates, key=lambda n: (n.pruning_score, n.registered_at, n.uid))
     uid = pruned.uid
     subnet.neurons[uid] = Neuron(uid, hotkey, coldkey, registered_at=block, last_update=block)
+    for left in (subnet.commitments, subnet.revealed_commitments, subnet.commitment_space):
+        left.pop(pruned.hotkey, None)
     subnet.weights.pop(uid, None)
     subnet.bonds.pop(uid, None)
     for row in list(subnet.weights.values()) + list(subnet.bonds.values()):
@@ -268,19 +272,23 @@ REVEALS = ("reveal_weights", "reveal_mechanism_weights")
 GUARD_NAMES = {
     "HotKeyNotRegisteredInSubNet": "HotKeyNotRegisteredInSubNet", "NoWeightsCommitFound": "NoWeightsCommitFound",
     "RevealTooEarly": "RevealTooEarly", "CommittingWeightsTooFast": "RateLimitExceeded",
-    "SettingWeightsTooFast": "RateLimitExceeded",
+    "SettingWeightsTooFast": "RateLimitExceeded", "SpaceLimitExceeded": "RateLimitExceeded",
+    "SubnetNotExists": "SubnetNotExists",
 }
 
 
 def guard(state: State, origin: str, module: str, function: str, p: dict) -> None:
-    """Refuse a weight call that cannot succeed before it enters a block, as runtime 601 does (497 did not).
+    """Refuse a weight or commitment call that cannot succeed before it enters a block, as runtime 601 does
+    (497 did not).
 
     The chain then reports only a code, `BadRequest` for most reasons. simnet reports the same name and
     puts the reason in the message.
     """
-    if module != "SubtensorModule" or function not in SETS + HASHES + TIMELOCKS + REVEALS:
-        return
-    reason = _weight_call_fault(state, origin, function, p)
+    if module == "SubtensorModule" and function in SETS + HASHES + TIMELOCKS + REVEALS:
+        reason = _weight_call_fault(state, origin, function, p)
+    else:
+        check = FAULTS.get((module, function))
+        reason = check(state, origin, p) if check else None
     if reason:
         raise DispatchFailed(GUARD_NAMES.get(reason, "BadRequest"), detail=f"simnet: the reason is {reason}")
 
