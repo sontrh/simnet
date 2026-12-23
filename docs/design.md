@@ -113,7 +113,7 @@ def test_validator_sets_weights(simnet):
     incentive and dividends with what the chain wrote at the next epoch, and publish the error.
   - *Differential run.* The same scripted subnet runs against simnet and against the official
     localnet image in GitHub Actions; call outcomes are diffed and the node's epoch is replayed through
-    simnet on every push. (Done: 59 of 59 outcomes match.)
+    simnet on every push. (Done: 72 of 72 outcomes match.)
 - **Packaging:** Python 3.10+, `bittensor>=11.3.11,<12`, pytest, no other runtime dependencies. Runs on
   ARM64 (it is developed on an Orange Pi 5).
 

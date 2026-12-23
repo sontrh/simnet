@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bittensor-simnet"
-version = "0.1.1"
+version = "0.1.2"
 description = "A simulated Bittensor chain for testing subnet code written against SDK v11: in-process, no node, no test TAO"
 readme = "README.md"
 license = "Apache-2.0"

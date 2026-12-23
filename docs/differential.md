@@ -1,10 +1,10 @@
 # Differential run: simnet against a real node
 
 The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v601`, through the same bittensor SDK calls
-(2026-12-22, `tools/differential.py`, run in CI on every push).
+(2026-12-23, `tools/differential.py`, run in CI on every push).
 
-- Call outcomes that differ: **0 of 59**
-- The node's last epoch (block 632) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00001, dividends 0.00001)
+- Call outcomes that differ: **0 of 72**
+- The node's last epoch (block 681) replayed through simnet: largest error 0.00002 (consensus 0.00002, incentive 0.00001, dividends 0.00001)
 
 | step | simnet | node | |
 |---|---|---|---|
@@ -67,6 +67,19 @@ The same script ran on simnet and on `ghcr.io/raofoundation/subtensor-localnet:v
 | reveal one epoch too late | RevealTooEarly | RevealTooEarly |  |
 | set weights as a timelocked commit | ok | ok |  |
 | an epoch is one tempo long | ok | ok |  |
+| publish two text fields | ok | ok |  |
+| they are stored as sent | ok | ok |  |
+| publish a SHA-256 in their place | ok | ok |  |
+| only the SHA-256 is stored | ok | ok |  |
+| unregistered hotkey publishes | HotKeyNotRegisteredInSubNet | HotKeyNotRegisteredInSubNet |  |
+| publish on a subnet that does not exist | SubnetNotExists | SubnetNotExists |  |
+| publish a field only the chain may write | BadRequest | BadRequest |  |
+| publish 1,536 bytes | ok | ok |  |
+| they read back as text | ok | ok |  |
+| publish 1,536 bytes again | ok | ok |  |
+| publish past 3,100 bytes in one epoch | RateLimitExceeded | RateLimitExceeded |  |
+| publish a timelocked field | ok | ok |  |
+| it is stored sealed | ok | ok |  |
 
 After the last epoch (stake differs by design: simnet stakes one TAO as one alpha, the node prices it
 through the subnet's pool, so values may differ while the pattern should not):
@@ -74,8 +87,8 @@ through the subnet's pool, so values may differ while the pattern should not):
 | UID | who | permit (simnet / node) | incentive | dividends |
 |---:|---|---|---|---|
 | 0 | DiffOwner | True / True | 0.0000 / 0.0000 | 0.0000 / 0.0000 |
-| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7824 / 0.8657 |
-| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2176 / 0.1342 |
-| 3 | DiffMiner1 | True / True | 0.5296 / 0.5190 | 0.0000 / 0.0000 |
-| 4 | DiffMiner2 | True / True | 0.3178 / 0.3114 | 0.0000 / 0.0000 |
-| 5 | DiffMiner3 | True / True | 0.1526 / 0.1696 | 0.0000 / 0.0000 |
+| 1 | DiffValidator1 | True / True | 0.0000 / 0.0000 | 0.7301 / 0.8652 |
+| 2 | DiffValidator2 | True / True | 0.0000 / 0.0000 | 0.2699 / 0.1348 |
+| 3 | DiffMiner1 | True / True | 0.6782 / 0.5191 | 0.0000 / 0.0000 |
+| 4 | DiffMiner2 | True / True | 0.3218 / 0.3114 | 0.0000 / 0.0000 |
+| 5 | DiffMiner3 | True / True | 0.0000 / 0.1695 | 0.0000 / 0.0000 |
