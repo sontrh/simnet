@@ -1,6 +1,6 @@
 # simnet robustness report
 
-5 of 8 scenarios meet their expectations. simnet 0.1.2, bittensor 11.3.16.
+5 of 8 scenarios meet their expectations. simnet 0.1.3, bittensor 11.3.17.
 
 Reward share is a group's share of validator dividends or miner incentive, averaged after warm-up. Fair share is
 its share of validator stake (which compounds, since rewards are paid as stake), or of total miner quality.
