@@ -1,0 +1,26 @@
+name: browser
+
+on:
+  push:
+    paths: ["docs/try/**", "tools/browser/**", "src/**", "tests/**", ".github/workflows/browser.yml"]
+  pull_request:
+    paths: ["docs/try/**", "tools/browser/**", "src/**", "tests/**", ".github/workflows/browser.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ["page.mjs", "suite.mjs replay", "suite.mjs rest"]
+    defaults:
+      run:
+        working-directory: tools/browser
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node ${{ matrix.run }}

@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 .notes/
 *.egg-info/
+node_modules/
+tools/browser/cache/

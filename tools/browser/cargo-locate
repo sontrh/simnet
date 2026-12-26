@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# `cargo locate-project --workspace` for an sdist whose vendored workspaces list members that were left
+# out of the archive: cargo itself refuses to read them. The SCALE derive macros call it through $CARGO.
+if [ "$1" = locate-project ]; then
+  while [ $# -gt 0 ]; do [ "$1" = --manifest-path ] && dir=$(dirname "$2"); case "$1" in --manifest-path=*) dir=$(dirname "${1#*=}");; esac; shift; done
+  while [ "$dir" != / ]; do grep -qs '^\[workspace\]' "$dir/Cargo.toml" && { echo "$dir/Cargo.toml"; exit 0; }; dir=$(dirname "$dir"); done
+  exit 1
+fi
+exec cargo "$@"

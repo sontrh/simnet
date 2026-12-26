@@ -1,0 +1,208 @@
+diff --git a/sdk/bittensor-core-py/Cargo.toml b/sdk/bittensor-core-py/Cargo.toml
+index f9a8343..c23734c 100644
+--- a/sdk/bittensor-core-py/Cargo.toml
++++ b/sdk/bittensor-core-py/Cargo.toml
+@@ -12,7 +12,7 @@ name = "bittensor_core"
+ crate-type = ["cdylib"]
+ 
+ [dependencies]
+-bittensor-core = { path = "../bittensor-core" }
++bittensor-core = { path = "../bittensor-core", default-features = false }
+ codec = { package = "parity-scale-codec", version = "3.7.5", default-features = false }
+ sp-core.workspace = true
+ hex = "0.4.3"
+@@ -21,7 +21,7 @@ scale-info = { version = "2.11.6", default-features = false }
+ zeroize = "1"
+ 
+ [features]
+-default = ["ledger", "pq-prover"]
++default = []
+ # Ledger generic-app support (HID). On in every published wheel: the Linux
+ # build uses hidapi's pure-Rust hidraw backend (no libudev, no C), so it is
+ # manylinux-safe. Disable to build a wheel without HID support entirely.
+diff --git a/sdk/bittensor-core-py/src/browser.rs b/sdk/bittensor-core-py/src/browser.rs
+new file mode 100644
+index 0000000..0bbb324
+--- /dev/null
++++ b/sdk/bittensor-core-py/src/browser.rs
+@@ -0,0 +1,83 @@
++//! Stand-ins for the parts of `bittensor-core` that need a host OS (libsodium
++//! keyfiles, blocking HTTP). In the browser they refuse, by name; everything
++//! else is the crate's own portable code.
++
++use bittensor_core::CoreError;
++
++fn refuse<T>(what: &str) -> Result<T, CoreError> {
++    Err(CoreError::Keyfile(format!(
++        "{what} is not available in the browser build of bittensor-core"
++    )))
++}
++
++pub mod keyfiles {
++    use super::*;
++    use bittensor_core::keys::Keypair;
++
++    pub fn keyfile_data_is_encrypted_nacl(data: &[u8]) -> bool {
++        data.starts_with(b"$NACL")
++    }
++    pub fn keyfile_data_is_encrypted_ansible(data: &[u8]) -> bool {
++        data.starts_with(b"$ANSIBLE_VAULT")
++    }
++    pub fn keyfile_data_is_encrypted_legacy(data: &[u8]) -> bool {
++        data.starts_with(b"gAAAAA")
++    }
++    pub fn keyfile_data_is_encrypted(data: &[u8]) -> bool {
++        keyfile_data_is_encrypted_nacl(data)
++            || keyfile_data_is_encrypted_ansible(data)
++            || keyfile_data_is_encrypted_legacy(data)
++    }
++    pub fn keyfile_data_encryption_method(data: &[u8]) -> &'static str {
++        if keyfile_data_is_encrypted_nacl(data) {
++            "NaCl"
++        } else if keyfile_data_is_encrypted_ansible(data) {
++            "Ansible Vault"
++        } else if keyfile_data_is_encrypted_legacy(data) {
++            "legacy"
++        } else {
++            "unknown"
++        }
++    }
++    pub fn encrypt_keyfile_data(_: &[u8], _: &str) -> Result<Vec<u8>, CoreError> {
++        refuse("keyfile encryption")
++    }
++    pub fn decrypt_keyfile_data(_: &[u8], _: Option<&str>) -> Result<Vec<u8>, CoreError> {
++        refuse("keyfile decryption")
++    }
++    pub fn serialized_keypair_to_keyfile_data(_: &Keypair) -> Result<Vec<u8>, CoreError> {
++        refuse("writing a keyfile")
++    }
++    pub fn deserialize_keypair_from_keyfile_data(_: &[u8]) -> Result<Keypair, CoreError> {
++        refuse("reading a keyfile")
++    }
++    pub fn get_password_from_environment(_: &str) -> Result<Option<String>, CoreError> {
++        Ok(None)
++    }
++    pub fn save_password_to_environment(_: &str, _: &str) -> Result<String, CoreError> {
++        refuse("a password in the environment")
++    }
++}
++
++pub mod timelock {
++    use super::*;
++    pub use bittensor_core::timelock::*;
++
++    pub fn get_round_info(_: Option<u64>) -> Result<DrandResponse, CoreError> {
++        refuse("asking drand for a round")
++    }
++    pub fn get_reveal_round_signature(_: Option<u64>, _: bool) -> Result<Option<String>, CoreError> {
++        refuse("asking drand for a signature")
++    }
++    pub fn decrypt(_: &[u8], _: bool) -> Result<Option<Vec<u8>>, CoreError> {
++        refuse("asking drand for a signature")
++    }
++}
++
++pub fn sealed_box<T>() -> Result<T, CoreError> {
++    refuse("libsodium's sealed box")
++}
++
++pub fn keystore<T>() -> Result<T, CoreError> {
++    refuse("importing a PolkadotJS keystore")
++}
+diff --git a/sdk/bittensor-core-py/src/keys.rs b/sdk/bittensor-core-py/src/keys.rs
+index 8c0226f..810e010 100644
+--- a/sdk/bittensor-core-py/src/keys.rs
++++ b/sdk/bittensor-core-py/src/keys.rs
+@@ -1,7 +1,7 @@
+ //! Bindings for `bittensor_core::keys` and `keyfiles` — the `py_sp_core`
+ //! surface, preserved name-for-name.
+ 
+-use bittensor_core::keyfiles;
++use crate::browser::{self, keyfiles};
+ use bittensor_core::keys::{self, CRYPTO_SR25519, DEFAULT_SS58_FORMAT};
+ use pyo3::exceptions::PyValueError;
+ use pyo3::prelude::*;
+@@ -138,8 +138,8 @@ impl Keypair {
+     #[staticmethod]
+     #[pyo3(signature = (json_data, passphrase))]
+     fn create_from_encrypted_json(json_data: &str, passphrase: &str) -> PyResult<Self> {
+-        let inner = keys::Keypair::from_encrypted_json(json_data, passphrase).map_err(to_py_err)?;
+-        Ok(Self { inner })
++        let _ = (json_data, passphrase);
++        browser::keystore().map_err(to_py_err)
+     }
+ 
+     #[getter]
+@@ -440,13 +440,15 @@ impl Keypair {
+ 
+     /// Encrypt a message to this keypair's ed25519 public key (sealed box).
+     fn encrypt<'py>(&self, py: Python<'py>, message: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
+-        let ciphertext = self.inner.encrypt(message).map_err(to_py_err)?;
++        let _ = message;
++        let ciphertext: Vec<u8> = browser::sealed_box().map_err(to_py_err)?;
+         Ok(PyBytes::new(py, &ciphertext))
+     }
+ 
+     /// Decrypt a sealed-box ciphertext with this ed25519 keypair's private key.
+     fn decrypt<'py>(&self, py: Python<'py>, ciphertext: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
+-        let plaintext = self.inner.decrypt(ciphertext).map_err(to_py_err)?;
++        let _ = ciphertext;
++        let plaintext: Vec<u8> = browser::sealed_box().map_err(to_py_err)?;
+         Ok(PyBytes::new(py, &plaintext))
+     }
+ 
+@@ -459,8 +461,8 @@ impl Keypair {
+         message: &[u8],
+         crypto_type: u8,
+     ) -> PyResult<Bound<'py, PyBytes>> {
+-        let ciphertext =
+-            keys::Keypair::encrypt_for(ss58_address, message, crypto_type).map_err(to_py_err)?;
++        let _ = (ss58_address, message, crypto_type);
++        let ciphertext: Vec<u8> = browser::sealed_box().map_err(to_py_err)?;
+         Ok(PyBytes::new(py, &ciphertext))
+     }
+ }
+diff --git a/sdk/bittensor-core-py/src/lib.rs b/sdk/bittensor-core-py/src/lib.rs
+index e0990df..1e1a153 100644
+--- a/sdk/bittensor-core-py/src/lib.rs
++++ b/sdk/bittensor-core-py/src/lib.rs
+@@ -6,14 +6,12 @@
+ 
+ use pyo3::prelude::*;
+ 
++mod browser;
+ mod digest;
+ mod errors;
+ mod keys;
+ #[cfg(feature = "ledger")]
+ mod ledger;
+-mod pow;
+-mod pq_evm;
+-mod pq_migration;
+ mod runtime;
+ mod timelock;
+ mod values;
+@@ -36,9 +34,6 @@ fn bittensor_core(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()>
+     module.add("LedgerError", py.get_type::<errors::LedgerError>())?;
+     digest::register(module)?;
+     keys::register(module)?;
+-    pow::register(module)?;
+-    pq_migration::register(module)?;
+-    pq_evm::register(module)?;
+     runtime::register(module)?;
+     #[cfg(feature = "ledger")]
+     ledger::register(module)?;
+diff --git a/sdk/bittensor-core-py/src/timelock.rs b/sdk/bittensor-core-py/src/timelock.rs
+index 8d439a2..715a8cb 100644
+--- a/sdk/bittensor-core-py/src/timelock.rs
++++ b/sdk/bittensor-core-py/src/timelock.rs
+@@ -3,7 +3,8 @@
+ //! `get_encrypted_commit` v1).
+ 
+ use bittensor_core::timelock::epoch_schedule::EpochScheduleState;
+-use bittensor_core::{mlkem, timelock};
++use crate::browser::timelock;
++use bittensor_core::mlkem;
+ use pyo3::prelude::*;
+ use pyo3::types::PyBytes;
+ 

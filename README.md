@@ -15,6 +15,8 @@
 
 Bittensor 11 removed `MockSubtensor` and tells developers to test against a local node. simnet is a simulated chain that plugs into the SDK's own `substrate=` seam instead: unmodified validator and miner code runs against it in-process, with no node, no Docker and no test TAO.
 
+**[Try it in your browser](https://sontrh.github.io/simnet/try/)**: the real SDK on a simulated chain, nothing to install. Run a validator's test, buy an incentive with stake, replay 107 mainnet epochs.
+
 An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hackathons/2026-Bittensor-Global-Hackathon), Developer Tools & Infrastructure track.
 
 | | |
@@ -24,7 +26,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 | Status | Working: a subnet's whole life, Yuma 2, Yuma 3 and Null epochs, commit-reveal, commitments, adversarial scenarios. Not modelled yet: see [Limits](#limits). |
 | Checked against the chain | [107 real mainnet epochs](https://github.com/sontrh/simnet/blob/main/docs/replay.md) replayed to the chain's own rounding, and [72 calls and checks](https://github.com/sontrh/simnet/blob/main/docs/differential.md) with the same outcome on the official localnet node, runtime 602 |
 | Tried on | the chain code of [three mainnet subnets](#on-real-subnets-code), as they publish it |
-| Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](https://github.com/sontrh/simnet/blob/main/docs/design.md) |
+| Docs | [sontrh.github.io/simnet](https://sontrh.github.io/simnet/) · [design notes](https://github.com/sontrh/simnet/blob/main/docs/design.md) · [who it is for, and how it reaches them](https://github.com/sontrh/simnet/blob/main/docs/go-to-market.md) |
 | Demo video | [youtu.be/seG5wbbsNy0](https://youtu.be/seG5wbbsNy0) (3:22) |
 
 ## Contents
@@ -35,6 +37,7 @@ An entry for the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hack
 - [On real subnets' code](#on-real-subnets-code)
 - [Attack your incentive mechanism](#attack-your-incentive-mechanism)
 - [How close it is to the real chain](#how-close-it-is-to-the-real-chain)
+- [Which tool for which question](#which-tool-for-which-question)
 - [Try it](#try-it)
 - [Tests](#tests)
 - [Limits](#limits)
@@ -189,9 +192,22 @@ These checks, and watching mainnet, found real mistakes, now fixed and tested. A
 - an epoch comes every `tempo` blocks, not `tempo + 1`;
 - a start call from someone who is not the owner is `BadOrigin`, and an early one `StartCallNotReady`.
 
+## Which tool for which question
+
+A model in-process is the right tool for some questions and the wrong one for others:
+
+| Your question | Use |
+|---|---|
+| Does my validator and miner code work, on every commit? | simnet: your code's own SDK calls, in a unit test, with no network |
+| What does a weight copier, a cartel or a sybil earn over many epochs, on a subnet that does not exist yet? | simnet's scenarios, with your weight-setting code as a policy |
+| Who on my live subnet gains or loses if I change a setting? | [dryfork](https://github.com/edycutjong/dryfork) runs a past epoch on the chain's own runtime with your change in it; [subnetlint](https://github.com/lnvresearch/subnetlint) forecasts the next ones and lists what already looks wrong |
+| Does it all still work on the real runtime? | the official [local node](https://www.bittensor.com/docs/guides/local-development), then testnet |
+
+dryfork and subnetlint are other entries in this hackathon, described here from their own documentation of 26 December 2026.
+
 ## Try it
 
-To test your own code, `pip install bittensor-simnet` is enough. The example, the scenarios and the tests are in the repository, which needs git and Python 3.10 or newer:
+The [page](https://sontrh.github.io/simnet/try/) runs simnet without installing anything. To test your own code, `pip install bittensor-simnet` is enough. The example, the scenarios and the tests are in the repository, which needs git and Python 3.10 or newer:
 
 ```sh
 git clone https://github.com/sontrh/simnet && cd simnet
@@ -220,6 +236,7 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 - **Scenarios**: CI runs all eight, and requires the five that should pass to pass.
 - **Differential**: the run against a real node, on every push and once a week.
 - **Real subnets**: the three subnets' code, on every push and once a week.
+- **Browser**: the same 184 tests in the browser's Python, on the SDK core [built for it](https://github.com/sontrh/simnet/tree/main/tools/browser).
 - **Nightly**: the suite against the newest bittensor release, because the seam belongs to the SDK and can move. It did in December 2026: registration changed to `register_limit` and Shield keys gained an expiry. simnet follows both.
 
 ## Limits
@@ -237,9 +254,11 @@ python tools/differential.py ws://127.0.0.1:9944 --report differential.md
 src/simnet/        the chain: state, reads, calls, epochs; scenarios, reports, CLI, pytest plugin
 scenarios/         eight adversarial scenarios (TOML)
 examples/          a subnet's whole life through the SDK; tests of three real subnets' code
-tools/             capture mainnet epochs, run the differential against a node, sweep the reveal period, run real subnets' code
+tools/             capture mainnet epochs, run the differential against a node, sweep the reveal period, run real subnets' code;
+                   browser/: the SDK's core built for the browser
 tests/             unit tests, mainnet shapes and 107 captured epochs
-docs/              design notes, replay table, differential, robustness and reveal-period reports
+docs/              design notes, replay table, differential, robustness and reveal-period reports, go-to-market;
+                   try/: the page that runs simnet in the browser
 ```
 
 ## License

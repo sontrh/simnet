@@ -51,7 +51,7 @@ def normalise(values: list[float]) -> list[float]:
 
 
 def weighted_median(values: list[float], stake: list[float], kappa: float) -> float:
-    """The largest value v such that validators with weight >= v hold more than `kappa` of the stake."""
+    """The largest value v such that validators with weight >= v hold at least `kappa` of the stake."""
     pairs = sorted(zip(values, stake), key=lambda p: p[0])
     total = sum(stake)
     if total <= 0:
@@ -59,7 +59,7 @@ def weighted_median(values: list[float], stake: list[float], kappa: float) -> fl
     above = total
     result = 0.0
     for value, s in pairs:
-        if above / total > kappa:
+        if above / total >= kappa:
             result = value
         above -= s
     return result

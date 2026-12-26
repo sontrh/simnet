@@ -1,0 +1,36 @@
+name: browser core
+
+# Builds the SDK's Rust core for the browser from its source on PyPI, and runs everything on the result.
+on:
+  push:
+    paths: ["tools/browser/build-core.sh", "tools/browser/core-browser.patch", "tools/browser/wheel.py", ".github/workflows/browser-core.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-emscripten
+          rustup default 1.93.0
+          git clone -q --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 5.0.3
+          "$RUNNER_TEMP/emsdk/emsdk" activate 5.0.3
+      - run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          tools/browser/build-core.sh "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
+      - run: npm ci
+        working-directory: tools/browser
+      - run: |
+          node page.mjs "$RUNNER_TEMP"/out/*.whl
+          node suite.mjs replay "$RUNNER_TEMP"/out/*.whl
+          node suite.mjs rest "$RUNNER_TEMP"/out/*.whl
+        working-directory: tools/browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bittensor-core-for-the-browser
+          path: ${{ runner.temp }}/out/*.whl

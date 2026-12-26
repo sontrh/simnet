@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try simnet in your browser</title>
+<meta name="description" content="A simulated Bittensor chain running in this tab, behind the real bittensor SDK. Test a validator, attack an incentive mechanism, replay mainnet epochs.">
+<meta property="og:title" content="A Bittensor chain in your browser">
+<meta property="og:description" content="The real bittensor SDK on a simulated chain. Test a validator, attack an incentive mechanism, replay 107 mainnet epochs. Nothing to install.">
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<noscript><p class="old">This page runs Python in your browser, and needs JavaScript for it.</p></noscript>
+<header class="top">
+  <a class="brand" href="https://sontrh.github.io/simnet/"><span class="gt">&gt;</span><span class="us">_</span> simnet</a>
+  <nav>
+    <a href="https://github.com/sontrh/simnet">GitHub</a>
+    <a href="https://pypi.org/project/bittensor-simnet/">PyPI</a>
+    <a href="https://youtu.be/seG5wbbsNy0">Video</a>
+  </nav>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>A Bittensor chain in this tab</h1>
+    <p>The real <code>bittensor</code> SDK, talking to a simulated chain. No install, no node, no test TAO:
+      everything below runs in your browser, and nothing you type leaves it.</p>
+  </section>
+
+  <section id="test" aria-labelledby="test-title">
+    <div class="head">
+      <h2 id="test-title">Test a validator</h2>
+      <p id="example-note"></p>
+    </div>
+    <div class="bench">
+      <div class="pane editor">
+        <div class="bar">
+          <div class="tabs" role="tablist" aria-label="Examples">
+            <button role="tab" id="tab-validator" aria-selected="true" data-example="validator">A validator with a bug</button>
+            <button role="tab" id="tab-radiant" aria-selected="false" data-example="radiant">Subnet 142's code</button>
+          </div>
+          <div class="actions">
+            <button class="ghost" id="stop" hidden>Stop</button>
+            <button class="go" id="run">Run the test</button>
+          </div>
+        </div>
+        <div class="code" id="code">
+          <div class="gutter" id="gutter" aria-hidden="true"></div>
+          <div class="stack">
+            <pre id="paint" aria-hidden="true"></pre>
+            <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"
+              aria-label="Python test, editable. Press Escape, then Tab, to leave the editor."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="pane record">
+        <div class="bar"><h3>What the chain saw</h3><span class="took" id="test-took"></span></div>
+        <div class="verdict" id="verdict" role="status" aria-live="polite"></div>
+        <ol class="tape" id="tape"></ol>
+        <details id="raw" hidden><summary>pytest's own output</summary><pre id="raw-text"></pre></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="attack" aria-labelledby="attack-title">
+    <div class="head">
+      <h2 id="attack-title">Buy the incentive</h2>
+      <p>Four honest validators score nine miners. A cartel ignores the scores and puts all its weight on the weakest
+        miner, which it owns. How much stake does it need?</p>
+    </div>
+    <div class="pane attack">
+      <div class="control">
+        <label for="stake">Stake the cartel holds <output id="stake-out" for="stake">35%</output></label>
+        <input type="range" id="stake" min="10" max="70" step="5" value="35">
+        <button class="go" id="run-attack">Run 20 epochs</button>
+        <p class="verdict" id="attack-verdict" role="status" aria-live="polite"></p>
+      </div>
+      <div class="bars" id="bars"></div>
+    </div>
+  </section>
+
+  <section id="mainnet" aria-labelledby="mainnet-title">
+    <div class="head">
+      <h2 id="mainnet-title">Check it against mainnet</h2>
+      <p>One epoch of each of these 107 subnets was captured from mainnet: the state one block before it, and what the
+        chain computed. simnet computes the same epoch here. Pick a subnet, or replay them all.</p>
+    </div>
+    <div class="pane mainnet">
+      <div class="side">
+        <div class="bar"><button class="go" id="run-all">Replay all 107</button><span class="took" id="all-took"></span></div>
+        <div class="grid" id="grid"></div>
+        <p class="verdict" id="all-verdict" role="status" aria-live="polite"></p>
+      </div>
+      <figure id="plot" class="plot"><p class="empty">Each neuron becomes a dot: what the chain paid across, what simnet
+        pays up. If the two agree, the dots lie on the line.</p></figure>
+    </div>
+  </section>
+
+  <section id="what" aria-labelledby="what-title">
+    <div class="head"><h2 id="what-title">What is running here</h2></div>
+    <dl class="facts">
+      <dt>bittensor <span data-v="bittensor">11.3.17</span></dt>
+      <dd>The wheel from PyPI, unchanged.</dd>
+      <dt>bittensor-core <span data-v="core">0.1.24</span></dt>
+      <dd>The SDK's Rust core, built for WebAssembly from the source on PyPI. Left out: what a tab
+        cannot do, which is keyfiles, Ledger devices, mining, proof generation and its own network calls. <a href="https://github.com/sontrh/simnet/tree/main/tools/browser">The patch and the build</a>.</dd>
+      <dt>simnet <span data-v="simnet">0.1.2</span></dt>
+      <dd>The wheel from PyPI, the same one <code>pip</code> installs.</dd>
+      <dt>Two stand-ins</dt>
+      <dd>The SDK's blocking client keeps its event loop on a second thread; a tab has one, so the loop runs on that.
+        <code>asyncio.run</code> does the same. And <code>ckzg</code>, an Ethereum library the SDK imports, is replaced by a module that refuses to work;
+        simnet never calls it.</dd>
+    </dl>
+    <div class="next">
+      <p>On your own machine the same test takes about two seconds, start to finish:</p>
+      <pre><span class="dollar">$</span> pip install bittensor-simnet pytest</pre>
+      <p><a href="https://github.com/sontrh/simnet#test-your-own-code">How to test your own subnet</a> · <a href="licences.txt">Licences of what this page ships</a></p>
+    </div>
+  </section>
+</main>
+<script type="module" src="page.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+ "pyodide": "314.0.8",
+ "packages": [
+  "pydantic",
+  "bitarray",
+  "cytoolz",
+  "regex",
+  "pycryptodome",
+  "pyyaml",
+  "rich",
+  "click",
+  "typing-extensions",
+  "pytest"
+ ],
+ "wheels": {
+  "https://files.pythonhosted.org/packages/a1/18/bff933752f7992ec871b49fe5c1ff305abefdb0d31e1d22a30178b0bd8fb/bittensor-11.3.17-py3-none-any.whl": "sha256-tAOqJRr3xpPOJxCGmNX4lyllSY+eGrgzTYxXLjNhIx4=",
+  "https://files.pythonhosted.org/packages/a1/98/4c77ed6c18130c9dc40c9cf4bcc66a165f0560b532bc387abf8c31458e89/bittensor_simnet-0.1.2-py3-none-any.whl": "sha256-99c3B7z0SZID1lfQpLTZfZa/WhvVBg0wl0CkLOz/FEs=",
+  "https://files.pythonhosted.org/packages/46/18/088fb250018cbe665bc2111974301b2d59f294a565aff7564c4df6878da2/eth_account-0.13.7-py3-none-any.whl": "sha256-OXJ96MlNAE/2HRDadYdQnATS3H6sceBIMBNTAL38bSQ=",
+  "https://files.pythonhosted.org/packages/7d/ec/dd7efe731fb2b3bd22501b61af73d7f8c1076fbf0b4b81b1b283b0afca50/eth_abi-6.0.0-py3-none-any.whl": "sha256-Ba1jtQvVRIz6wAebPMVGTedGS0M2oklr82jVgIx/np8=",
+  "https://files.pythonhosted.org/packages/88/fc/48a586175f847dd9e05e5b8994d2fe8336098781ec2e9836a2ad94280281/eth_keyfile-0.8.1-py3-none-any.whl": "sha256-ZThzeLgv5+htfLn42Y5tY5FCZhsvb0kGKdoJ/dvvbWQ=",
+  "https://files.pythonhosted.org/packages/f9/f5/24806598664a2fbc65d5ed4f0e9e986e7f9061e3b43738412c8df7ba1cbd/eth_keys-0.8.0-py3-none-any.whl": "sha256-p7lCImOMzL3ytdrlw2XYg6loJtgrsPrrVrqmU3X1FK4=",
+  "https://files.pythonhosted.org/packages/ab/35/a3071f2a7ee701f99c8562865edbc426991d0964543d2947901b4135f259/eth_rlp-3.0.0-py3-none-any.whl": "sha256-MvNVJhw2rSw2nbCYFw+HMSN5VmflDUlrA082niydI0Y=",
+  "https://files.pythonhosted.org/packages/aa/0d/e756622fab29f404d846d7464f929d642a7ee6eff5b38bcc79e7c64ac630/eth_typing-6.0.0-py3-none-any.whl": "sha256-7nT7ZB6zbdiF4cQsKjBVMU76Uys+cUgIFt9wqU01z7k=",
+  "https://files.pythonhosted.org/packages/53/45/a20b907227b9d1aea2e36f7b12818d055629ca9bc65fc282b45738f28ca3/eth_utils-6.0.0-py3-none-any.whl": "sha256-Y89I7jLEVUHLV0h1GQmoNFxHBDL7bw/tS9fFP9ZABGk=",
+  "https://files.pythonhosted.org/packages/87/87/b36792150ca0b28e4df683a34be15a61461ca0e349e5b5cf3ec8f694edb9/eth_hash-0.8.0-py3-none-any.whl": "sha256-UjcYpRs2mriYZrkppck8UpeM2GbqMJGSrZgN2Ccfn6w=",
+  "https://files.pythonhosted.org/packages/e8/72/c7049aabd9e05efebc29b10208b11e5ae5cf819f48685ffced6abf871d10/hexbytes-2.0.0-py3-none-any.whl": "sha256-VCW9esg83ZeRwTpb+Xz+m5YJowSx7zqxRq39UN4Gzw4=",
+  "https://files.pythonhosted.org/packages/a7/35/26ea7adca149e506bb03c50ade0c4d96cf269e6fc13a2b3f726d65905ffb/rlp-5.0.0-py3-none-any.whl": "sha256-lSX7iV06ZUC3QB6t0RwbZHQKXsy4LlQ6x+lzXTGbCXc=",
+  "https://files.pythonhosted.org/packages/aa/0f/c8b64d9b54ea631fcad4e9e3c8dbe8c11bb32a623be94f22974c88e71eaf/parsimonious-0.10.0-py3-none-any.whl": "sha256-mCq0Nfq+hlGbV/azVhCqTk6Xfp8CoUNT7fS7x1Np/A8=",
+  "https://files.pythonhosted.org/packages/be/4d/2d0d67834092e354d2b0498f014a41249a89556bc406cf86f3e1557bb463/websockets-16.1.1-py3-none-any.whl": "sha256-arvT6CxzHI5TFxRGas1dh7XoisMkNGUze6cdaOI65+M=",
+  "https://files.pythonhosted.org/packages/cb/3b/1d8a6af6db744ba52478a23957c081691a16276bd81543abf99635b64ad1/qrcode-8.3.1-py3-none-any.whl": "sha256-JnbOOY5jmX8bVjmJQN1zcRiN5JU8ZEP0L00Dnxeg+QU=",
+  "https://files.pythonhosted.org/packages/0b/83/931bcfca2b987c78713060d24dcd017f39584588d0a6e0caafff037a4089/typer-0.29.5-py3-none-any.whl": "sha256-T6qDY93a82N+F6o8Fyrm2OA22gfPiVbUBemsr/eNc3s=",
+  "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl": "sha256-fs//jy/XJhb3SBBAR1plsr+K+QpWyJFAhS0RIDJOhoY=",
+  "https://files.pythonhosted.org/packages/5e/b1/9530d6bee606979d54501adcc767d958a38929827f11a524b0d93429d2ad/annotated_doc-0.0.7-py3-none-any.whl": "sha256-a8Mbu+xt+q7cFnbbwR29qW/iKitcQA6eutET/sRKncY="
+ },
+ "core": "bittensor_core-0.1.24-cp310-abi3-pyemscripten_2026_0_wasm32.whl"
+}

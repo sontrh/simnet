@@ -29,6 +29,8 @@ def test_weighted_median():
     assert epoch.weighted_median([0.2, 0.8], [0.6, 0.4], 0.5) == 0.2
     assert epoch.weighted_median([0.2, 0.8], [0.4, 0.6], 0.5) == 0.8
     assert epoch.weighted_median([0.0, 0.0], [0.5, 0.5], 0.5) == 0.0
+    # exactly kappa of the stake is enough, as in the chain's math.rs (26214 / 65535 is 0.4)
+    assert epoch.weighted_median([0.2, 0.8], [0.6, 0.4], 26214 / 65535) == 0.8
 
 
 def test_agreeing_validators_split_incentive_by_weight():

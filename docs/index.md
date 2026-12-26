@@ -9,7 +9,7 @@ title: simnet
 A simulated Bittensor chain for testing subnet code written against SDK v11: in-process, in seconds,
 with no node, no Docker and no test TAO.
 
-[Demo video (3:22)](https://youtu.be/seG5wbbsNy0) · [Code on GitHub](https://github.com/sontrh/simnet)
+**[Try it in your browser](try/)** · [Demo video (3:22)](https://youtu.be/seG5wbbsNy0) · [Code on GitHub](https://github.com/sontrh/simnet)
 
 ```python
 import bittensor as bt, simnet
@@ -60,6 +60,7 @@ simnet run scenarios/ --report report.md
 
 - [Design](design.md): problem, architecture, Bittensor integration, roadmap, risks
 - [Robustness report](robustness-report.md), [reveal period](reveal-period.md), [mainnet replay](replay.md) and [differential run](differential.md)
+- [Who it is for, and how it reaches them](go-to-market.md)
 - [Source on GitHub](https://github.com/sontrh/simnet) (Apache-2.0)
 
 Built for the 2026 Bittensor Global Hackathon, Developer Tools & Infrastructure track.
