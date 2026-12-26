@@ -24,6 +24,18 @@ SUBNETS = {  # repository, commit: files
 TESTS = pathlib.Path(__file__).resolve().parent.parent / "examples" / "real_subnets"
 
 
+def fetch(repository: str, commit: str, name: str) -> bytes:
+    """The file as the team published it. GitHub refuses a request now and then; jsDelivr serves the same commit."""
+    try:
+        url = f"https://raw.githubusercontent.com/{repository}/{commit}/{name}"
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return response.read()
+    except OSError:
+        url = f"https://cdn.jsdelivr.net/gh/{repository}@{commit}/{name}"
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return response.read()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="simnet-real-") as folder:
         for (repository, commit), files in SUBNETS.items():
@@ -31,9 +43,7 @@ def main() -> int:
             for name in files:
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                url = f"https://raw.githubusercontent.com/{repository}/{commit}/{name}"
-                with urllib.request.urlopen(url, timeout=30) as response:
-                    target.write_bytes(response.read())
+                target.write_bytes(fetch(repository, commit, name))
             print(f"{repository} at {commit[:7]}: {', '.join(files)}")
             sys.path.insert(0, str(root))
         return int(pytest.main(["-v", "-p", "no:cacheprovider", "--rootdir", str(TESTS), str(TESTS)]))

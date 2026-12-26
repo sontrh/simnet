@@ -15,7 +15,11 @@ assert.equal(bug.line, 9);
 assert.match(bug.message, /rate limit is 50 blocks/);
 assert.equal(JSON.parse(demo.test(example("fixed"))).passed, true);
 
-const weights = await (await fetch(pageScript.match(/const RADIANT = "([^"]+)"/)[1])).text();
+// As on the page: GitHub refuses a request now and then, so there is a second host, and a hash for both.
+const [github, copyOfIt, integrity] = ["RADIANT", "RADIANT_COPY", "RADIANT_HASH"].map((name) => pageScript.match(new RegExp(`const ${name} = "([^"]+)"`))[1]);
+const from = (url) => fetch(url, { integrity }).then((answer) => (answer.ok ? answer.text() : null), () => null);
+const weights = (await from(github)) ?? (await from(copyOfIt));
+assert.ok(weights, "could not fetch RADiant's code from GitHub or jsDelivr");
 const radiant = JSON.parse(demo.test(example("radiant"), JSON.stringify({ "chain/__init__.py": "", "chain/weights.py": weights })));
 assert.equal(radiant.passed, true, radiant.output);
 
