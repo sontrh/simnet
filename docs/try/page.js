@@ -6,6 +6,8 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 const percent = (x, digits = 1) => (x > 0.9995 ? "100%" : `${(100 * x).toFixed(digits)}%`);
 const RADIANT = "https://raw.githubusercontent.com/RADiant-subnet/RADiant-subnet/4ec01ceb84bda9cf2780f3c029aa22e7590a44d7/chain/weights.py";
+const RADIANT_COPY = "https://cdn.jsdelivr.net/gh/RADiant-subnet/RADiant-subnet@4ec01ceb84bda9cf2780f3c029aa22e7590a44d7/chain/weights.py";
+const RADIANT_HASH = "sha256-Vdiy8EduPdp1Pn5oWOZCyZxnpxiMXa7bvTSGdhWueSA=";
 const RADIANT_PAGE = "https://github.com/RADiant-subnet/RADiant-subnet/blob/4ec01ceb84bda9cf2780f3c029aa22e7590a44d7/chain/weights.py";
 
 /* The engine: one worker, started by the first button anyone presses. */
@@ -124,6 +126,14 @@ const text = async (url) => {
   if (!answer.ok) throw new Error(`could not fetch ${url}`);
   return answer.text();
 };
+// GitHub turns some requests away when it is busy; jsDelivr has the same commit, and the hash says it is the same file.
+async function radiantCode() {
+  for (const url of [RADIANT, RADIANT_COPY]) {
+    const answer = await fetch(url, { integrity: RADIANT_HASH }).catch(() => null);
+    if (answer?.ok) return answer.text();
+  }
+  throw new Error("could not fetch RADiant's code from GitHub or jsDelivr");
+}
 const examples = {};
 let example = "validator";
 const NOTES = {
@@ -168,7 +178,7 @@ async function runTest() {
   $("test-took").textContent = "";
   $("stop").hidden = false;
   const result = await work($("run"), $("verdict"), async () => {
-    const files = example === "radiant" ? { "chain/__init__.py": "", "chain/weights.py": (examples.weights ??= await text(RADIANT)) } : {};
+    const files = example === "radiant" ? { "chain/__init__.py": "", "chain/weights.py": (examples.weights ??= await radiantCode()) } : {};
     return ask("test", [code, JSON.stringify(files)]);
   });
   $("stop").hidden = true;
