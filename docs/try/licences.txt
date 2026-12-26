@@ -309,7 +309,7 @@ zerovec-derive 0.11.1: Unicode-3.0 [89]
 zmij 1.0.23: MIT [10]
 Rust standard library: MIT OR Apache-2.0
 bittensor 11.3.17 (Python): Apache-2.0
-bittensor-simnet 0.1.2 (Python): Apache-2.0 [1]
+bittensor-simnet 0.1.3 (Python): Apache-2.0 [1]
 eth_abi 6.0.0 (Python): MIT [160]
 eth-account 0.13.7 (Python): MIT License [161]
 eth-hash 0.8.0 (Python): MIT License [162]
